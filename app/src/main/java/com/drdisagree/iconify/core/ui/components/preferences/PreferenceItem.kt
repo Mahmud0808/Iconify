@@ -135,6 +135,15 @@ fun PreferenceItem(
             modifier = finalModifier
         )
 
+        is PreferenceType.ThemedColorPicker -> ThemedColorPickerPreferenceItem(
+            prefDefinition = prefDefinition,
+            prefController = prefController,
+            shape = shape,
+            isEnabled = isEnabled,
+            type = type,
+            modifier = finalModifier
+        )
+
         is PreferenceType.FilePicker -> FilePickerPreferenceItem(
             prefDefinition = prefDefinition,
             prefController = prefController,

@@ -20,32 +20,37 @@ val qsThemesPreferences = preferenceScreen {
     }
 
     category(title = stringRes(R.string.section_title_active_tile_colors)) {
-        colorPicker(
+        themedColorPicker(
             key = XposedKey.ACTIVE_QS_TILE_BACKGROUND_COLOR,
+            lightKey = XposedKey.ACTIVE_QS_TILE_BACKGROUND_COLOR_LIGHT,
             title = stringRes(R.string.tile_background_color),
             isEnabled = { it.getBoolean(XposedKey.CUSTOM_QS_THEME) }
         )
 
-        colorPicker(
+        themedColorPicker(
             key = XposedKey.ACTIVE_QS_TILE_ICON_COLOR,
+            lightKey = XposedKey.ACTIVE_QS_TILE_ICON_COLOR_LIGHT,
             title = stringRes(R.string.icon_color),
             isEnabled = { it.getBoolean(XposedKey.CUSTOM_QS_THEME) }
         )
 
-        colorPicker(
+        themedColorPicker(
             key = XposedKey.ACTIVE_QS_TILE_ICON_BACKGROUND_COLOR,
+            lightKey = XposedKey.ACTIVE_QS_TILE_ICON_BACKGROUND_COLOR_LIGHT,
             title = stringRes(R.string.icon_background_color),
             isEnabled = { it.getBoolean(XposedKey.CUSTOM_QS_THEME) }
         )
 
-        colorPicker(
+        themedColorPicker(
             key = XposedKey.ACTIVE_QS_TILE_LABEL_COLOR,
+            lightKey = XposedKey.ACTIVE_QS_TILE_LABEL_COLOR_LIGHT,
             title = stringRes(R.string.label_color),
             isEnabled = { it.getBoolean(XposedKey.CUSTOM_QS_THEME) }
         )
 
-        colorPicker(
+        themedColorPicker(
             key = XposedKey.ACTIVE_QS_TILE_SECONDARY_LABEL_COLOR,
+            lightKey = XposedKey.ACTIVE_QS_TILE_SECONDARY_LABEL_COLOR_LIGHT,
             title = stringRes(R.string.secondary_label_color),
             isEnabled = { it.getBoolean(XposedKey.CUSTOM_QS_THEME) }
         )
@@ -57,95 +62,110 @@ val qsThemesPreferences = preferenceScreen {
             isEnabled = { it.getBoolean(XposedKey.CUSTOM_QS_THEME) }
         )
 
-        colorPicker(
+        themedColorPicker(
             key = XposedKey.ACTIVE_QS_TILE_GRADIENT_END_COLOR,
+            lightKey = XposedKey.ACTIVE_QS_TILE_GRADIENT_END_COLOR_LIGHT,
             title = stringRes(R.string.active_tile_gradient_end_color),
             isEnabled = {
                 it.getBoolean(XposedKey.CUSTOM_QS_THEME) &&
                         it.getBoolean(XposedKey.ACTIVE_QS_TILE_GRADIENT)
-            }
+            },
+            allowSystem = false,
         )
     }
 
     category(title = stringRes(R.string.section_title_inactive_tile_colors)) {
-        colorPicker(
+        themedColorPicker(
             key = XposedKey.INACTIVE_QS_TILE_BACKGROUND_COLOR,
+            lightKey = XposedKey.INACTIVE_QS_TILE_BACKGROUND_COLOR_LIGHT,
             title = stringRes(R.string.tile_background_color),
             isEnabled = { it.getBoolean(XposedKey.CUSTOM_QS_THEME) }
         )
 
-        colorPicker(
+        themedColorPicker(
             key = XposedKey.INACTIVE_QS_TILE_ICON_COLOR,
+            lightKey = XposedKey.INACTIVE_QS_TILE_ICON_COLOR_LIGHT,
             title = stringRes(R.string.icon_color),
             isEnabled = { it.getBoolean(XposedKey.CUSTOM_QS_THEME) }
         )
 
-        colorPicker(
+        themedColorPicker(
             key = XposedKey.INACTIVE_QS_TILE_ICON_BACKGROUND_COLOR,
+            lightKey = XposedKey.INACTIVE_QS_TILE_ICON_BACKGROUND_COLOR_LIGHT,
             title = stringRes(R.string.icon_background_color),
             isEnabled = { it.getBoolean(XposedKey.CUSTOM_QS_THEME) }
         )
 
-        colorPicker(
+        themedColorPicker(
             key = XposedKey.INACTIVE_QS_TILE_LABEL_COLOR,
+            lightKey = XposedKey.INACTIVE_QS_TILE_LABEL_COLOR_LIGHT,
             title = stringRes(R.string.label_color),
             isEnabled = { it.getBoolean(XposedKey.CUSTOM_QS_THEME) }
         )
 
-        colorPicker(
+        themedColorPicker(
             key = XposedKey.INACTIVE_QS_TILE_SECONDARY_LABEL_COLOR,
+            lightKey = XposedKey.INACTIVE_QS_TILE_SECONDARY_LABEL_COLOR_LIGHT,
             title = stringRes(R.string.secondary_label_color),
             isEnabled = { it.getBoolean(XposedKey.CUSTOM_QS_THEME) }
         )
     }
 
     category(title = stringRes(R.string.section_title_disabled_tile_colors)) {
-        colorPicker(
+        themedColorPicker(
             key = XposedKey.UNAVAILABLE_QS_TILE_BACKGROUND_COLOR,
+            lightKey = XposedKey.UNAVAILABLE_QS_TILE_BACKGROUND_COLOR_LIGHT,
             title = stringRes(R.string.tile_background_color),
             isEnabled = { it.getBoolean(XposedKey.CUSTOM_QS_THEME) }
         )
 
-        colorPicker(
+        themedColorPicker(
             key = XposedKey.UNAVAILABLE_QS_TILE_ICON_COLOR,
+            lightKey = XposedKey.UNAVAILABLE_QS_TILE_ICON_COLOR_LIGHT,
             title = stringRes(R.string.icon_color),
             isEnabled = { it.getBoolean(XposedKey.CUSTOM_QS_THEME) }
         )
 
-        colorPicker(
+        themedColorPicker(
             key = XposedKey.UNAVAILABLE_QS_TILE_ICON_BACKGROUND_COLOR,
+            lightKey = XposedKey.UNAVAILABLE_QS_TILE_ICON_BACKGROUND_COLOR_LIGHT,
             title = stringRes(R.string.icon_background_color),
             isEnabled = { it.getBoolean(XposedKey.CUSTOM_QS_THEME) }
         )
 
-        colorPicker(
+        themedColorPicker(
             key = XposedKey.UNAVAILABLE_QS_TILE_LABEL_COLOR,
+            lightKey = XposedKey.UNAVAILABLE_QS_TILE_LABEL_COLOR_LIGHT,
             title = stringRes(R.string.label_color),
             isEnabled = { it.getBoolean(XposedKey.CUSTOM_QS_THEME) }
         )
 
-        colorPicker(
+        themedColorPicker(
             key = XposedKey.UNAVAILABLE_QS_TILE_SECONDARY_LABEL_COLOR,
+            lightKey = XposedKey.UNAVAILABLE_QS_TILE_SECONDARY_LABEL_COLOR_LIGHT,
             title = stringRes(R.string.secondary_label_color),
             isEnabled = { it.getBoolean(XposedKey.CUSTOM_QS_THEME) }
         )
     }
 
     category(title = stringRes(R.string.section_title_brightness_slider_colors)) {
-        colorPicker(
+        themedColorPicker(
             key = XposedKey.BRIGHTNESS_SLIDER_ACTIVE_COLOR,
+            lightKey = XposedKey.BRIGHTNESS_SLIDER_ACTIVE_COLOR_LIGHT,
             title = stringRes(R.string.brightness_slider_active_color),
             isEnabled = { it.getBoolean(XposedKey.CUSTOM_QS_THEME) }
         )
 
-        colorPicker(
+        themedColorPicker(
             key = XposedKey.BRIGHTNESS_SLIDER_INACTIVE_COLOR,
+            lightKey = XposedKey.BRIGHTNESS_SLIDER_INACTIVE_COLOR_LIGHT,
             title = stringRes(R.string.brightness_slider_inactive_color),
             isEnabled = { it.getBoolean(XposedKey.CUSTOM_QS_THEME) }
         )
 
-        colorPicker(
+        themedColorPicker(
             key = XposedKey.BRIGHTNESS_SLIDER_THUMB_COLOR,
+            lightKey = XposedKey.BRIGHTNESS_SLIDER_THUMB_COLOR_LIGHT,
             title = stringRes(R.string.brightness_slider_thumb_color),
             isEnabled = { it.getBoolean(XposedKey.CUSTOM_QS_THEME) }
         )
@@ -157,49 +177,57 @@ val qsThemesPreferences = preferenceScreen {
             isEnabled = { it.getBoolean(XposedKey.CUSTOM_QS_THEME) }
         )
 
-        colorPicker(
+        themedColorPicker(
             key = XposedKey.BRIGHTNESS_SLIDER_GRADIENT_END_COLOR,
+            lightKey = XposedKey.BRIGHTNESS_SLIDER_GRADIENT_END_COLOR_LIGHT,
             title = stringRes(R.string.brightness_slider_gradient_end_color),
             isEnabled = {
                 it.getBoolean(XposedKey.CUSTOM_QS_THEME) &&
                         it.getBoolean(XposedKey.BRIGHTNESS_SLIDER_GRADIENT)
-            }
+            },
+            allowSystem = false,
         )
     }
 
     category(title = stringRes(R.string.section_title_qs_footer_colors)) {
-        colorPicker(
+        themedColorPicker(
             key = XposedKey.QS_FOOTER_INACTIVE_BUTTON_BACKGROUND_COLOR,
+            lightKey = XposedKey.QS_FOOTER_INACTIVE_BUTTON_BACKGROUND_COLOR_LIGHT,
             title = stringRes(R.string.qs_footer_inactive_button_background_color),
             isEnabled = { it.getBoolean(XposedKey.CUSTOM_QS_THEME) }
         )
 
-        colorPicker(
+        themedColorPicker(
             key = XposedKey.QS_FOOTER_INACTIVE_BUTTON_ICON_COLOR,
+            lightKey = XposedKey.QS_FOOTER_INACTIVE_BUTTON_ICON_COLOR_LIGHT,
             title = stringRes(R.string.qs_footer_inactive_button_icon_color),
             isEnabled = { it.getBoolean(XposedKey.CUSTOM_QS_THEME) }
         )
 
-        colorPicker(
+        themedColorPicker(
             key = XposedKey.QS_FOOTER_ACTIVE_BUTTON_BACKGROUND_COLOR,
+            lightKey = XposedKey.QS_FOOTER_ACTIVE_BUTTON_BACKGROUND_COLOR_LIGHT,
             title = stringRes(R.string.qs_footer_active_button_background_color),
             isEnabled = { it.getBoolean(XposedKey.CUSTOM_QS_THEME) }
         )
 
-        colorPicker(
+        themedColorPicker(
             key = XposedKey.QS_FOOTER_ACTIVE_BUTTON_ICON_COLOR,
+            lightKey = XposedKey.QS_FOOTER_ACTIVE_BUTTON_ICON_COLOR_LIGHT,
             title = stringRes(R.string.qs_footer_active_button_icon_color),
             isEnabled = { it.getBoolean(XposedKey.CUSTOM_QS_THEME) }
         )
 
-        colorPicker(
+        themedColorPicker(
             key = XposedKey.QS_FOOTER_CHIP_BACKGROUND_COLOR,
+            lightKey = XposedKey.QS_FOOTER_CHIP_BACKGROUND_COLOR_LIGHT,
             title = stringRes(R.string.qs_footer_chip_background_color),
             isEnabled = { it.getBoolean(XposedKey.CUSTOM_QS_THEME) }
         )
 
-        colorPicker(
+        themedColorPicker(
             key = XposedKey.QS_FOOTER_CHIP_CONTENT_COLOR,
+            lightKey = XposedKey.QS_FOOTER_CHIP_CONTENT_COLOR_LIGHT,
             title = stringRes(R.string.qs_footer_chip_content_color),
             isEnabled = { it.getBoolean(XposedKey.CUSTOM_QS_THEME) }
         )
@@ -211,13 +239,15 @@ val qsThemesPreferences = preferenceScreen {
             isEnabled = { it.getBoolean(XposedKey.CUSTOM_QS_THEME) }
         )
 
-        colorPicker(
+        themedColorPicker(
             key = XposedKey.QS_FOOTER_GRADIENT_END_COLOR,
+            lightKey = XposedKey.QS_FOOTER_GRADIENT_END_COLOR_LIGHT,
             title = stringRes(R.string.qs_footer_gradient_end_color),
             isEnabled = {
                 it.getBoolean(XposedKey.CUSTOM_QS_THEME) &&
                         it.getBoolean(XposedKey.QS_FOOTER_GRADIENT)
-            }
+            },
+            allowSystem = false,
         )
     }
 }

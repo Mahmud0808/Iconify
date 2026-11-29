@@ -14,6 +14,7 @@ import android.os.Handler
 import android.os.Looper
 import androidx.core.graphics.toColorInt
 import com.drdisagree.iconify.data.common.Const.SYSTEMUI_PACKAGE
+import com.drdisagree.iconify.data.common.MaterialPalette
 import com.drdisagree.iconify.data.keys.XposedKey
 import com.drdisagree.iconify.xposed.ModPack
 import com.drdisagree.iconify.xposed.core.PackageParam
@@ -42,42 +43,17 @@ class QSTheme(context: Context) : ModPack(context) {
 
     private var customQsTheme = false
 
-    private var activeBgColor = "#FFFFFF"
-    private var activeIconColor = "#FFFFFF"
-    private var activeIconBgColor = "#FFFFFF"
-    private var activeLabelColor = "#FFFFFF"
-    private var activeSecondaryLabelColor = "#FFFFFF"
-
-    private var inactiveBgColor = "#FFFFFF"
-    private var inactiveIconColor = "#FFFFFF"
-    private var inactiveIconBgColor = "#FFFFFF"
-    private var inactiveLabelColor = "#FFFFFF"
-    private var inactiveSecondaryLabelColor = "#FFFFFF"
-
-    private var unavailableBgColor = "#FFFFFF"
-    private var unavailableIconColor = "#FFFFFF"
-    private var unavailableIconBgColor = "#FFFFFF"
-    private var unavailableLabelColor = "#FFFFFF"
-    private var unavailableSecondaryLabelColor = "#FFFFFF"
+    private var themeColors: Map<XposedKey, String> = emptyMap()
+    private var inactiveRestingAlpha = DEFAULT_RESTING_ALPHA
+    private var unavailableRestingAlpha = DEFAULT_RESTING_ALPHA
+    private var stockBrightnessActiveColor: Int? = null
 
     private var activeTileGradient = false
-    private var footerInactiveButtonBgColor = "#FFFFFF"
-    private var footerInactiveButtonIconColor = "#FFFFFF"
-    private var footerActiveButtonBgColor = "#FFFFFF"
-    private var footerActiveButtonIconColor = "#FFFFFF"
-    private var footerChipBgColor = "#FFFFFF"
-    private var footerChipContentColor = "#FFFFFF"
     private val footerButtonTypes = ArrayDeque<String>()
     private var footerGradient = false
-    private var footerGradientEndColor = "#FFFFFF"
     private val footerModifierToOriginal = WeakHashMap<Any, Any>()
     private var footerButtonHeightDp: Float? = null
-    private var activeTileGradientEndColor = "#FFFFFF"
-    private var brightnessActiveColor = "#FFFFFF"
-    private var brightnessInactiveColor = "#FFFFFF"
-    private var brightnessThumbColor = "#FFFFFF"
     private var brightnessGradient = false
-    private var brightnessGradientEndColor = "#FFFFFF"
 
     private var sliderColorsConstructor: Constructor<*>? = null
     private var drawWithContentMethod: Method? = null
@@ -97,41 +73,11 @@ class QSTheme(context: Context) : ModPack(context) {
         Xprefs.apply {
             customQsTheme = getBoolean(XposedKey.CUSTOM_QS_THEME)
 
-            activeBgColor = getString(XposedKey.ACTIVE_QS_TILE_BACKGROUND_COLOR)
-            activeIconColor = getString(XposedKey.ACTIVE_QS_TILE_ICON_COLOR)
-            activeIconBgColor = getString(XposedKey.ACTIVE_QS_TILE_ICON_BACKGROUND_COLOR)
-            activeLabelColor = getString(XposedKey.ACTIVE_QS_TILE_LABEL_COLOR)
-            activeSecondaryLabelColor = getString(XposedKey.ACTIVE_QS_TILE_SECONDARY_LABEL_COLOR)
-
-            inactiveBgColor = getString(XposedKey.INACTIVE_QS_TILE_BACKGROUND_COLOR)
-            inactiveIconColor = getString(XposedKey.INACTIVE_QS_TILE_ICON_COLOR)
-            inactiveIconBgColor = getString(XposedKey.INACTIVE_QS_TILE_ICON_BACKGROUND_COLOR)
-            inactiveLabelColor = getString(XposedKey.INACTIVE_QS_TILE_LABEL_COLOR)
-            inactiveSecondaryLabelColor =
-                getString(XposedKey.INACTIVE_QS_TILE_SECONDARY_LABEL_COLOR)
-
-            unavailableBgColor = getString(XposedKey.UNAVAILABLE_QS_TILE_BACKGROUND_COLOR)
-            unavailableIconColor = getString(XposedKey.UNAVAILABLE_QS_TILE_ICON_COLOR)
-            unavailableIconBgColor = getString(XposedKey.UNAVAILABLE_QS_TILE_ICON_BACKGROUND_COLOR)
-            unavailableLabelColor = getString(XposedKey.UNAVAILABLE_QS_TILE_LABEL_COLOR)
-            unavailableSecondaryLabelColor =
-                getString(XposedKey.UNAVAILABLE_QS_TILE_SECONDARY_LABEL_COLOR)
-
+            themeColors = THEME_COLOR_KEYS.flatMap { listOf(it, lightKeyOf(it)) }
+                .associateWith { getString(it) }
             activeTileGradient = getBoolean(XposedKey.ACTIVE_QS_TILE_GRADIENT)
-            footerInactiveButtonBgColor = getString(XposedKey.QS_FOOTER_INACTIVE_BUTTON_BACKGROUND_COLOR)
-            footerInactiveButtonIconColor = getString(XposedKey.QS_FOOTER_INACTIVE_BUTTON_ICON_COLOR)
-            footerActiveButtonBgColor = getString(XposedKey.QS_FOOTER_ACTIVE_BUTTON_BACKGROUND_COLOR)
-            footerActiveButtonIconColor = getString(XposedKey.QS_FOOTER_ACTIVE_BUTTON_ICON_COLOR)
-            footerChipBgColor = getString(XposedKey.QS_FOOTER_CHIP_BACKGROUND_COLOR)
-            footerChipContentColor = getString(XposedKey.QS_FOOTER_CHIP_CONTENT_COLOR)
             footerGradient = getBoolean(XposedKey.QS_FOOTER_GRADIENT)
-            footerGradientEndColor = getString(XposedKey.QS_FOOTER_GRADIENT_END_COLOR)
-            activeTileGradientEndColor = getString(XposedKey.ACTIVE_QS_TILE_GRADIENT_END_COLOR)
-            brightnessActiveColor = getString(XposedKey.BRIGHTNESS_SLIDER_ACTIVE_COLOR)
-            brightnessInactiveColor = getString(XposedKey.BRIGHTNESS_SLIDER_INACTIVE_COLOR)
-            brightnessThumbColor = getString(XposedKey.BRIGHTNESS_SLIDER_THUMB_COLOR)
             brightnessGradient = getBoolean(XposedKey.BRIGHTNESS_SLIDER_GRADIENT)
-            brightnessGradientEndColor = getString(XposedKey.BRIGHTNESS_SLIDER_GRADIENT_END_COLOR)
         }
 
         if (key.any { it in TILE_THEME_KEYS }) {
@@ -175,80 +121,61 @@ class QSTheme(context: Context) : ModPack(context) {
                 result.apply {
                     when (state) {
                         STATE_ACTIVE -> {
-                            val backgroundColor =
-                                (if (isDualTarget) activeBgColor else activeIconBgColor).toColorInt()
-                            setField(
-                                "background",
-                                ComposeToolkit.colorOf(
-                                    if (activeTileGradient) {
-                                        backgroundColor and 0x00FFFFFF
-                                    } else {
-                                        backgroundColor
-                                    }
+                            val backgroundColor = themeColor(
+                                if (isDualTarget) {
+                                    XposedKey.ACTIVE_QS_TILE_BACKGROUND_COLOR
+                                } else {
+                                    XposedKey.ACTIVE_QS_TILE_ICON_BACKGROUND_COLOR
+                                }
+                            ) ?: if (activeTileGradient) argbOf(getFieldSilently("background")) else null
+
+                            backgroundColor?.let {
+                                setField(
+                                    "background",
+                                    ComposeToolkit.colorOf(
+                                        if (activeTileGradient) it and 0x00FFFFFF else it
+                                    )
                                 )
-                            )
-                            setField(
-                                "icon",
-                                ComposeToolkit.colorOf(activeIconColor)
-                            )
-                            setField(
-                                "iconBackground",
-                                ComposeToolkit.colorOf(activeIconBgColor)
-                            )
-                            setField(
-                                "label",
-                                ComposeToolkit.colorOf(activeLabelColor)
-                            )
-                            setField(
-                                "secondaryLabel",
-                                ComposeToolkit.colorOf(activeSecondaryLabelColor)
+                            }
+                            applyTileColors(
+                                this,
+                                XposedKey.ACTIVE_QS_TILE_ICON_COLOR,
+                                XposedKey.ACTIVE_QS_TILE_ICON_BACKGROUND_COLOR,
+                                XposedKey.ACTIVE_QS_TILE_LABEL_COLOR,
+                                XposedKey.ACTIVE_QS_TILE_SECONDARY_LABEL_COLOR
                             )
                         }
 
                         STATE_INACTIVE -> {
-                            setField(
-                                "background",
-                                ComposeToolkit.colorOf(inactiveBgColor)
+                            themeColor(XposedKey.INACTIVE_QS_TILE_BACKGROUND_COLOR)?.let {
+                                setField("background", ComposeToolkit.colorOf(it))
+                            }
+                            applyTileColors(
+                                this,
+                                XposedKey.INACTIVE_QS_TILE_ICON_COLOR,
+                                XposedKey.INACTIVE_QS_TILE_ICON_BACKGROUND_COLOR,
+                                XposedKey.INACTIVE_QS_TILE_LABEL_COLOR,
+                                XposedKey.INACTIVE_QS_TILE_SECONDARY_LABEL_COLOR
                             )
-                            setField(
-                                "icon",
-                                ComposeToolkit.colorOf(inactiveIconColor)
-                            )
-                            setField(
-                                "iconBackground",
-                                ComposeToolkit.colorOf(inactiveIconBgColor)
-                            )
-                            setField(
-                                "label",
-                                ComposeToolkit.colorOf(inactiveLabelColor)
-                            )
-                            setField(
-                                "secondaryLabel",
-                                ComposeToolkit.colorOf(inactiveSecondaryLabelColor)
-                            )
+                            argbOf(getFieldSilently("background"))?.let {
+                                inactiveRestingAlpha = Color.alpha(it)
+                            }
                         }
 
                         STATE_UNAVAILABLE -> {
-                            setField(
-                                "background",
-                                ComposeToolkit.colorOf(unavailableBgColor)
+                            themeColor(XposedKey.UNAVAILABLE_QS_TILE_BACKGROUND_COLOR)?.let {
+                                setField("background", ComposeToolkit.colorOf(it))
+                            }
+                            applyTileColors(
+                                this,
+                                XposedKey.UNAVAILABLE_QS_TILE_ICON_COLOR,
+                                XposedKey.UNAVAILABLE_QS_TILE_ICON_BACKGROUND_COLOR,
+                                XposedKey.UNAVAILABLE_QS_TILE_LABEL_COLOR,
+                                XposedKey.UNAVAILABLE_QS_TILE_SECONDARY_LABEL_COLOR
                             )
-                            setField(
-                                "icon",
-                                ComposeToolkit.colorOf(unavailableIconColor)
-                            )
-                            setField(
-                                "iconBackground",
-                                ComposeToolkit.colorOf(unavailableIconBgColor)
-                            )
-                            setField(
-                                "label",
-                                ComposeToolkit.colorOf(unavailableLabelColor)
-                            )
-                            setField(
-                                "secondaryLabel",
-                                ComposeToolkit.colorOf(unavailableSecondaryLabelColor)
-                            )
+                            argbOf(getFieldSilently("background"))?.let {
+                                unavailableRestingAlpha = Color.alpha(it)
+                            }
                         }
 
                         else -> log(this@QSTheme, "Unknown state: $state")
@@ -257,6 +184,45 @@ class QSTheme(context: Context) : ModPack(context) {
                     setFieldSilently("iconBackgroundGradient", null)
                 }
             }
+    }
+
+    private fun applyTileColors(
+        tileColors: Any?,
+        iconKey: XposedKey,
+        iconBackgroundKey: XposedKey,
+        labelKey: XposedKey,
+        secondaryLabelKey: XposedKey
+    ) {
+        themeColor(iconKey)?.let { tileColors.setField("icon", ComposeToolkit.colorOf(it)) }
+        themeColor(iconBackgroundKey)?.let {
+            tileColors.setField("iconBackground", ComposeToolkit.colorOf(it))
+        }
+        themeColor(labelKey)?.let { tileColors.setField("label", ComposeToolkit.colorOf(it)) }
+        themeColor(secondaryLabelKey)?.let {
+            tileColors.setField("secondaryLabel", ComposeToolkit.colorOf(it))
+        }
+    }
+
+    private fun isDarkTheme(): Boolean = MaterialPalette.isDark(mContext.resources)
+
+    private fun themeColor(key: XposedKey): Int? {
+        val dark = isDarkTheme()
+        val value = MaterialPalette.effectiveValue(
+            themeColors[key] ?: MaterialPalette.SYSTEM,
+            themeColors[lightKeyOf(key)] ?: MaterialPalette.INHERIT,
+            dark
+        )
+        return MaterialPalette.resolveValue(mContext.resources, value, dark)
+    }
+
+    private fun themeColorOrDefault(key: XposedKey): Int =
+        themeColor(key)
+            ?: (key.default as? String)?.let { runCatching { it.toColorInt() }.getOrNull() }
+            ?: Color.WHITE
+
+    private fun argbOf(packedColor: Any?): Int? {
+        val packed = packedColor as? Long ?: return null
+        return toArgbMethod?.invoke(null, packed) as? Int ?: (packed ushr 32).toInt()
     }
 
     private fun hookBrightnessSlider() {
@@ -314,13 +280,14 @@ class QSTheme(context: Context) : ModPack(context) {
     }
 
     private fun createThemedSliderColors(original: Any): Any? {
+        stockBrightnessActiveColor = argbOf(original.getFieldSilently("activeTrackColor"))
         val values = SLIDER_COLOR_FIELDS.map { name ->
             when (name) {
-                "thumbColor" -> colorValue(brightnessThumbColor)
-                "activeTrackColor" -> colorValue(brightnessActiveColor)
-                "inactiveTrackColor" -> colorValue(brightnessInactiveColor)
-                else -> original.getFieldSilently(name)
-            } ?: return null
+                "thumbColor" -> themeColor(XposedKey.BRIGHTNESS_SLIDER_THUMB_COLOR)
+                "activeTrackColor" -> themeColor(XposedKey.BRIGHTNESS_SLIDER_ACTIVE_COLOR)
+                "inactiveTrackColor" -> themeColor(XposedKey.BRIGHTNESS_SLIDER_INACTIVE_COLOR)
+                else -> null
+            }?.let { ComposeToolkit.colorOf(it) } ?: original.getFieldSilently(name) ?: return null
         }
 
         return try {
@@ -368,8 +335,10 @@ class QSTheme(context: Context) : ModPack(context) {
             drawScope.callMethod("drawContent")
             contentDrawn = true
 
-            val startColor = brightnessActiveColor.toColorInt()
-            val endColor = brightnessGradientEndColor.toColorInt()
+            val startColor = themeColor(XposedKey.BRIGHTNESS_SLIDER_ACTIVE_COLOR)
+                ?: stockBrightnessActiveColor
+                ?: themeColorOrDefault(XposedKey.BRIGHTNESS_SLIDER_GRADIENT_END_COLOR)
+            val endColor = themeColorOrDefault(XposedKey.BRIGHTNESS_SLIDER_GRADIENT_END_COLOR)
             gradientPaint.shader = LinearGradient(
                 if (isRtl) width else 0f, 0f,
                 if (isRtl) 0f else width, 0f,
@@ -435,10 +404,20 @@ class QSTheme(context: Context) : ModPack(context) {
                     val type = footerButtonTypes.lastOrNull() ?: return@proceedWithArgs
                     val isActive = type.contains(ACTIVE_FOOTER_BUTTON)
 
-                    colorValue(if (isActive) footerActiveButtonIconColor else footerInactiveButtonIconColor)
-                        ?.let { args[0] = it }
-                    colorValue(if (isActive) footerActiveButtonBgColor else footerInactiveButtonBgColor)
-                        ?.let { args[1] = it }
+                    themeColor(
+                        if (isActive) {
+                            XposedKey.QS_FOOTER_ACTIVE_BUTTON_ICON_COLOR
+                        } else {
+                            XposedKey.QS_FOOTER_INACTIVE_BUTTON_ICON_COLOR
+                        }
+                    )?.let { args[0] = ComposeToolkit.colorOf(it) }
+                    themeColor(
+                        if (isActive) {
+                            XposedKey.QS_FOOTER_ACTIVE_BUTTON_BACKGROUND_COLOR
+                        } else {
+                            XposedKey.QS_FOOTER_INACTIVE_BUTTON_BACKGROUND_COLOR
+                        }
+                    )?.let { args[1] = ComposeToolkit.colorOf(it) }
                 }
             }
 
@@ -483,8 +462,12 @@ class QSTheme(context: Context) : ModPack(context) {
                     if (!customQsTheme) return@runAfter
 
                     result?.apply {
-                        colorValue(footerChipContentColor)?.let { setFieldSilently("content", it) }
-                        colorValue(footerChipBgColor)?.let { setFieldSilently("background", it) }
+                        themeColor(XposedKey.QS_FOOTER_CHIP_CONTENT_COLOR)?.let {
+                            setFieldSilently("content", ComposeToolkit.colorOf(it))
+                        }
+                        themeColor(XposedKey.QS_FOOTER_CHIP_BACKGROUND_COLOR)?.let {
+                            setFieldSilently("background", ComposeToolkit.colorOf(it))
+                        }
                     }
                 }
         }
@@ -539,7 +522,7 @@ class QSTheme(context: Context) : ModPack(context) {
                 if (isRtl) left + diameter else left, 0f,
                 if (isRtl) left else left + diameter, 0f,
                 startColor,
-                footerGradientEndColor.toColorInt(),
+                themeColorOrDefault(XposedKey.QS_FOOTER_GRADIENT_END_COLOR),
                 Shader.TileMode.CLAMP
             )
             canvas.drawOval(left, top, left + diameter, top + diameter, tileGradientPaint)
@@ -610,10 +593,7 @@ class QSTheme(context: Context) : ModPack(context) {
             val currentColor = colorProvider.callMethod("invoke")?.getFieldSilently("value")
                     as? Long ?: return
             val argb = toArgbMethod?.invoke(null, currentColor) as? Int ?: return
-            val restingAlpha = minOf(
-                Color.alpha(inactiveBgColor.toColorInt()),
-                Color.alpha(unavailableBgColor.toColorInt())
-            )
+            val restingAlpha = minOf(inactiveRestingAlpha, unavailableRestingAlpha)
             val currentAlpha = Color.alpha(argb)
             val gradientAlpha = if (restingAlpha == 0) {
                 if (currentAlpha == 0) 1f else 0f
@@ -638,7 +618,7 @@ class QSTheme(context: Context) : ModPack(context) {
                 if (isRtl) width else 0f, 0f,
                 if (isRtl) 0f else width, 0f,
                 argb or 0xFF000000.toInt(),
-                activeTileGradientEndColor.toColorInt(),
+                themeColorOrDefault(XposedKey.ACTIVE_QS_TILE_GRADIENT_END_COLOR),
                 Shader.TileMode.CLAMP
             )
             tileGradientPaint.alpha = (gradientAlpha * 255).toInt()
@@ -707,14 +687,13 @@ class QSTheme(context: Context) : ModPack(context) {
 
     companion object {
         private const val COMPOSER_CLASS = "androidx.compose.runtime.Composer"
-        private val TILE_THEME_KEYS = setOf(
-            XposedKey.CUSTOM_QS_THEME,
+        private const val DEFAULT_RESTING_ALPHA = 0x33
+        private val THEME_COLOR_KEYS = listOf(
             XposedKey.ACTIVE_QS_TILE_BACKGROUND_COLOR,
             XposedKey.ACTIVE_QS_TILE_ICON_COLOR,
             XposedKey.ACTIVE_QS_TILE_ICON_BACKGROUND_COLOR,
             XposedKey.ACTIVE_QS_TILE_LABEL_COLOR,
             XposedKey.ACTIVE_QS_TILE_SECONDARY_LABEL_COLOR,
-            XposedKey.ACTIVE_QS_TILE_GRADIENT,
             XposedKey.ACTIVE_QS_TILE_GRADIENT_END_COLOR,
             XposedKey.INACTIVE_QS_TILE_BACKGROUND_COLOR,
             XposedKey.INACTIVE_QS_TILE_ICON_COLOR,
@@ -725,8 +704,27 @@ class QSTheme(context: Context) : ModPack(context) {
             XposedKey.UNAVAILABLE_QS_TILE_ICON_COLOR,
             XposedKey.UNAVAILABLE_QS_TILE_ICON_BACKGROUND_COLOR,
             XposedKey.UNAVAILABLE_QS_TILE_LABEL_COLOR,
-            XposedKey.UNAVAILABLE_QS_TILE_SECONDARY_LABEL_COLOR
-        ).map { it.name }.toSet()
+            XposedKey.UNAVAILABLE_QS_TILE_SECONDARY_LABEL_COLOR,
+            XposedKey.BRIGHTNESS_SLIDER_ACTIVE_COLOR,
+            XposedKey.BRIGHTNESS_SLIDER_INACTIVE_COLOR,
+            XposedKey.BRIGHTNESS_SLIDER_THUMB_COLOR,
+            XposedKey.BRIGHTNESS_SLIDER_GRADIENT_END_COLOR,
+            XposedKey.QS_FOOTER_INACTIVE_BUTTON_BACKGROUND_COLOR,
+            XposedKey.QS_FOOTER_INACTIVE_BUTTON_ICON_COLOR,
+            XposedKey.QS_FOOTER_ACTIVE_BUTTON_BACKGROUND_COLOR,
+            XposedKey.QS_FOOTER_ACTIVE_BUTTON_ICON_COLOR,
+            XposedKey.QS_FOOTER_CHIP_BACKGROUND_COLOR,
+            XposedKey.QS_FOOTER_CHIP_CONTENT_COLOR,
+            XposedKey.QS_FOOTER_GRADIENT_END_COLOR
+        )
+        private val TILE_THEME_KEYS = (
+                THEME_COLOR_KEYS.flatMap { listOf(it, lightKeyOf(it)) } + listOf(
+                    XposedKey.CUSTOM_QS_THEME,
+                    XposedKey.ACTIVE_QS_TILE_GRADIENT
+                )
+                ).map { it.name }.toSet()
+
+        private fun lightKeyOf(key: XposedKey): XposedKey = XposedKey.valueOf(key.name + "_LIGHT")
         private const val FOOTER_VIEW_MODEL_PREFIX =
             "$SYSTEMUI_PACKAGE.qs.footer.ui.viewmodel.FooterActionsButtonViewModel"
         private const val ACTIVE_FOOTER_BUTTON = "PowerActionViewModel"

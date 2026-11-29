@@ -373,6 +373,32 @@ class PreferenceCategoryScope {
         )
     )
 
+    fun themedColorPicker(
+        key: Key,
+        lightKey: Key,
+        icon: PrefIconRes? = null,
+        title: PrefStringRes,
+        isVisible: ((PreferenceController) -> Boolean) = { true },
+        isEnabled: ((PreferenceController) -> Boolean) = { true },
+        showAlphaSlider: Boolean = true,
+        allowSystem: Boolean = true,
+    ) = prefs.add(
+        PreferenceDefinition(
+            key = key.name,
+            icon = icon,
+            title = title,
+            defaultValue = (key.default as? String ?: Color.White.toHex()).toPrefValue(),
+            type = PreferenceType.ThemedColorPicker(
+                lightKey = lightKey.name,
+                lightDefault = lightKey.default as? String ?: Color.White.toHex(),
+                showAlphaSlider = showAlphaSlider,
+                allowSystem = allowSystem,
+            ),
+            isVisible = isVisible,
+            isEnabled = isEnabled,
+        )
+    )
+
     // filePicker: the selected value is always a file URI string, so T is always
     // String here. The separate <T> on summary/isVisible is no longer needed;
     // collapse to a single concrete signature.

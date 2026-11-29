@@ -38,6 +38,13 @@ sealed class PreferenceType {
         val showAlphaSlider: Boolean,
     ) : PreferenceType()
 
+    data class ThemedColorPicker(
+        val lightKey: String,
+        val lightDefault: String,
+        val showAlphaSlider: Boolean,
+        val allowSystem: Boolean,
+    ) : PreferenceType()
+
     data class FilePicker(
         val pickerType: FilePickerType,
         val saveFileUri: Boolean,
