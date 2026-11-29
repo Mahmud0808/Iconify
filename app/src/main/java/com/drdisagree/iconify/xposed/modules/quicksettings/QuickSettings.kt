@@ -603,6 +603,19 @@ class QuickSettings(context: Context) : ModPack(context) {
         val compressedStyle = mediaPresentationStyleClass.enumConstants
             ?.firstOrNull { (it as Enum<*>).name == "Compressed" } ?: return
 
+        val collapsedExpansion = ComposeToolkit.function0("IconifyCompactMediaExpansion") { 0f }
+
+        fun Array<Any?>.pinMediaExpansion(parameterTypes: Array<Class<*>>) {
+            val locationIndex = parameterTypes.indexOfFirst { it.name == MEDIA_LOCATION_CLASS }
+            if (locationIndex == -1) return
+
+            val expansionIndex = locationIndex + 1
+            if (parameterTypes.getOrNull(expansionIndex)?.name != ComposeToolkit.FUNCTION0_CLASS) return
+            if (this[expansionIndex] == null) return
+
+            collapsedExpansion?.let { this[expansionIndex] = it }
+        }
+
         findClass("$SYSTEMUI_PACKAGE.media.remedia.ui.compose.MediaKt", suppressError = true)
             .hookMethod("Media")
             .suppressError()
@@ -615,6 +628,18 @@ class QuickSettings(context: Context) : ModPack(context) {
                             args[index] = compressedStyle
                         }
                     }
+                    args.pinMediaExpansion((chain.executable as Method).parameterTypes)
+                }
+            }
+
+        findClass("$SYSTEMUI_PACKAGE.qs.composefragment.QSFragmentComposeKt", suppressError = true)
+            .hookMethod("MediaObject")
+            .suppressError()
+            .intercept { chain ->
+                chain.proceedWithArgs { args ->
+                    if (!compactMediaPlayerEnabled) return@proceedWithArgs
+
+                    args.pinMediaExpansion((chain.executable as Method).parameterTypes)
                 }
             }
     }
@@ -719,6 +744,8 @@ class QuickSettings(context: Context) : ModPack(context) {
     companion object {
         private const val COMPOSE_MODIFIER_CLASS = ComposeToolkit.MODIFIER_CLASS
         private const val EXPANDED_HEADER_HEIGHT = "ExpandedHeight"
+        private const val MEDIA_LOCATION_CLASS =
+            $$"$$SYSTEMUI_PACKAGE.media.remedia.ui.compose.Media$Location"
         private const val STOCK_NOTIFICATION_BACKGROUND_LAYERS = 2
     }
 }
