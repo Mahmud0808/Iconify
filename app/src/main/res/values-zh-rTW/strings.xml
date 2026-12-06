@@ -1602,4 +1602,35 @@
     <!-- Search -->
     <string name="search_settings_hint">搜尋設定…</string>
     <string name="search_no_results">找不到結果</string>
+    <string name="material_group_primary">主要</string>
+    <string name="material_group_secondary">次要</string>
+    <string name="material_group_tertiary">第三</string>
+    <string name="material_group_surface">表面</string>
+    <string name="material_role_primary">主要</string>
+    <string name="material_role_on_primary">主要上</string>
+    <string name="material_role_primary_container">主要容器</string>
+    <string name="material_role_on_primary_container">主要容器上</string>
+    <string name="material_role_secondary">次要</string>
+    <string name="material_role_on_secondary">次要上</string>
+    <string name="material_role_secondary_container">次要容器</string>
+    <string name="material_role_on_secondary_container">次要容器上</string>
+    <string name="material_role_tertiary">第三</string>
+    <string name="material_role_on_tertiary">第三上</string>
+    <string name="material_role_tertiary_container">第三容器</string>
+    <string name="material_role_on_tertiary_container">第三容器上</string>
+    <string name="material_role_surface">表面</string>
+    <string name="material_role_on_surface">表面上</string>
+    <string name="material_role_surface_variant">表面變體</string>
+    <string name="material_role_on_surface_variant">表面變體上</string>
+    <string name="material_role_surface_container_lowest">表面容器最低</string>
+    <string name="material_role_surface_container_low">表面容器低</string>
+    <string name="material_role_surface_container">表面容器</string>
+    <string name="material_role_surface_container_high">表面容器高</string>
+    <string name="material_role_surface_container_highest">表面容器最高</string>
+    <string name="color_variant_light">淺色</string>
+    <string name="color_variant_dark">深色</string>
+    <string name="color_variant_summary">淺色：%1$s · 深色：%2$s</string>
+    <string name="color_source_system">系統預設</string>
+    <string name="color_source_same_as_dark">與深色相同</string>
+    <string name="color_source_custom">自訂</string>
 </resources>
