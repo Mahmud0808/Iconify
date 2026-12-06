@@ -62,7 +62,7 @@ Thanks to the translators and proofreaders below:
           <br />
           <sub><b>- (Capricornus007)</b></sub></a>
         <br />
-        <sub><b>2901 words</b></sub>
+        <sub><b>2963 words</b></sub>
       </td>
       <td align="center" valign="top">
         <a href="https://crowdin.com/profile/AioiLight"><img alt="logo" style="width: 32px" src="https://crowdin-static.cf-downloads.crowdin.com/avatar/13172949/medium/1e966b1bc958a68e70686bf4b844b39d.jpg" />
@@ -505,7 +505,7 @@ Thanks to the translators and proofreaders below:
         <sub><b>102 words</b></sub>
       </td>
       <td align="center" valign="top">
-        <a href="https://crowdin.com/profile/tecxz5"><img alt="logo" style="width: 32px" src="https://crowdin-static.cf-downloads.crowdin.com/avatar/16544793/medium/1bbf1b8b08de2789ac908491d41b234f.png" />
+        <a href="https://crowdin.com/profile/tecxz5"><img alt="logo" style="width: 32px" src="https://crowdin-static.cf-downloads.crowdin.com/avatar/16544793/medium/3f781ad9edbadb102054bb7b62be4d82.png" />
           <br />
           <sub><b>t5 (tecxz5)</b></sub></a>
         <br />

@@ -1603,4 +1603,35 @@
     <!-- Search -->
     <string name="search_settings_hint">搜索设置…</string>
     <string name="search_no_results">未找到结果</string>
+    <string name="material_group_primary">Primary</string>
+    <string name="material_group_secondary">Secondary</string>
+    <string name="material_group_tertiary">Tertiary</string>
+    <string name="material_group_surface">Surface</string>
+    <string name="material_role_primary">Primary</string>
+    <string name="material_role_on_primary">On primary</string>
+    <string name="material_role_primary_container">Primary container</string>
+    <string name="material_role_on_primary_container">On primary container</string>
+    <string name="material_role_secondary">Secondary</string>
+    <string name="material_role_on_secondary">On secondary</string>
+    <string name="material_role_secondary_container">Secondary container</string>
+    <string name="material_role_on_secondary_container">On secondary container</string>
+    <string name="material_role_tertiary">Tertiary</string>
+    <string name="material_role_on_tertiary">On tertiary</string>
+    <string name="material_role_tertiary_container">Tertiary container</string>
+    <string name="material_role_on_tertiary_container">On tertiary container</string>
+    <string name="material_role_surface">Surface</string>
+    <string name="material_role_on_surface">On surface</string>
+    <string name="material_role_surface_variant">Surface variant</string>
+    <string name="material_role_on_surface_variant">On surface variant</string>
+    <string name="material_role_surface_container_lowest">Surface container lowest</string>
+    <string name="material_role_surface_container_low">Surface container low</string>
+    <string name="material_role_surface_container">Surface container</string>
+    <string name="material_role_surface_container_high">Surface container high</string>
+    <string name="material_role_surface_container_highest">Surface container highest</string>
+    <string name="color_variant_light">Light</string>
+    <string name="color_variant_dark">Dark</string>
+    <string name="color_variant_summary">Light: %1$s · Dark: %2$s</string>
+    <string name="color_source_system">System default</string>
+    <string name="color_source_same_as_dark">Same as dark</string>
+    <string name="color_source_custom">Custom</string>
 </resources>
