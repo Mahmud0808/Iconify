@@ -422,7 +422,14 @@ class QSBrightnessSlider(context: Context) : ModPack(context) {
         val mediaInRow = args.firstOrNull { it is Boolean } as? Boolean
         if (mediaInRow != false) return
 
-        val qqs = args.firstOrNull() ?: return
+        val parameterTypes = method.parameterTypes
+        val slotIndices = parameterTypes.indices
+            .filter { ComposeToolkit.isSlotType(parameterTypes[it]) }
+        if (slotIndices.size != 2) return
+        val qqsIndex = slotIndices[0]
+        val mediaIndex = slotIndices[1]
+
+        val qqs = args[qqsIndex] ?: return
         if (qqs in shadeQqsSlots.values) return
 
         val qqsSlot = if (brightnessInQqs) {
@@ -438,18 +445,17 @@ class QSBrightnessSlider(context: Context) : ModPack(context) {
         } else {
             qqs
         }
-        if (!ComposeToolkit.setSlots(method, args, 0 to qqsSlot)) return
+        if (!ComposeToolkit.setSlots(method, args, qqsIndex to qqsSlot)) return
 
         if (!mediaOnTop) return
 
-        val orderIndex = method.parameterTypes
-            .indexOfFirst { it == List::class.java }
+        val orderIndex = parameterTypes.indexOfFirst { it == List::class.java }
         val order = args.getOrNull(orderIndex) as? List<*>
         if (order != null) {
             order.withMediaFirst()?.let { args[orderIndex] = it }
         } else {
-            val media = args[1] ?: return
-            ComposeToolkit.setSlots(method, args, 0 to media, 1 to qqsSlot)
+            val media = args[mediaIndex] ?: return
+            ComposeToolkit.setSlots(method, args, qqsIndex to media, mediaIndex to qqsSlot)
         }
     }
 
