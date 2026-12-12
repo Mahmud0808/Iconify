@@ -376,6 +376,44 @@
         <item>2</item>
     </string-array>
 
+    <string-array name="screen_off_animation_entries" translatable="false">
+        <item>@string/screen_off_animation_default</item>
+        <item>@string/screen_off_animation_crt</item>
+        <item>@string/screen_off_animation_scale</item>
+        <item>@string/screen_off_animation_iris</item>
+        <item>@string/screen_off_animation_desaturate</item>
+        <item>@string/screen_off_animation_shutter</item>
+        <item>@string/screen_off_animation_blackhole</item>
+        <item>@string/screen_off_animation_burn</item>
+        <item>@string/screen_off_animation_particle</item>
+        <item>@string/screen_off_animation_shatter</item>
+        <item>@string/screen_off_animation_neon</item>
+        <item>@string/screen_off_animation_halftone</item>
+        <item>@string/screen_off_animation_flash</item>
+        <item>@string/screen_off_animation_thermal</item>
+        <item>@string/screen_off_animation_peel</item>
+        <item>@string/screen_off_animation_ripple</item>
+    </string-array>
+
+    <string-array name="screen_off_animation_values" translatable="false">
+        <item>0</item>
+        <item>1</item>
+        <item>2</item>
+        <item>3</item>
+        <item>4</item>
+        <item>5</item>
+        <item>6</item>
+        <item>7</item>
+        <item>8</item>
+        <item>9</item>
+        <item>10</item>
+        <item>11</item>
+        <item>12</item>
+        <item>13</item>
+        <item>14</item>
+        <item>15</item>
+    </string-array>
+
     <string-array name="ongoing_action_chip_style_entries" translatable="false">
         <item>@string/ongoing_action_chip_style_pill</item>
         <item>@string/ongoing_action_chip_style_compact</item>

@@ -9,6 +9,7 @@ import com.github.yohannestz.iconsax_compose.iconsax.Iconsax
 import com.drdisagree.iconify.app.navigation.NavRoutes
 import com.drdisagree.iconify.core.preferences.PreferenceListener
 import com.drdisagree.iconify.core.preferences.PreferenceScreen
+import com.drdisagree.iconify.core.preferences.arrayRes
 import com.drdisagree.iconify.core.preferences.iconRes
 import com.drdisagree.iconify.core.preferences.preferenceScreen
 import com.drdisagree.iconify.core.preferences.stringRes
@@ -124,6 +125,13 @@ val lockscreenPreferences = preferenceScreen {
             key = XposedKey.HIDE_LOCKSCREEN_STATUSBAR,
             title = stringRes(R.string.hide_ls_statusbar_title),
             summary = { stringRes(R.string.hide_ls_statusbar_desc) },
+        )
+
+        listPref(
+            key = XposedKey.SCREEN_OFF_ANIMATION,
+            title = stringRes(R.string.screen_off_animation_title),
+            entries = arrayRes(R.array.screen_off_animation_entries),
+            entryValues = arrayRes(R.array.screen_off_animation_values),
         )
 
     }

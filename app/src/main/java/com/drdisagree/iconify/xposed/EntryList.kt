@@ -28,6 +28,7 @@ import com.drdisagree.iconify.xposed.modules.lockscreen.LockscreenWidgets
 import com.drdisagree.iconify.xposed.modules.lockscreen.LockscreenWidgetsCompose
 import com.drdisagree.iconify.xposed.modules.misc.ComposeShapes
 import com.drdisagree.iconify.xposed.modules.misc.Miscellaneous
+import com.drdisagree.iconify.xposed.modules.misc.ScreenOffAnimation
 import com.drdisagree.iconify.xposed.modules.quicksettings.AppIconInNotification
 import com.drdisagree.iconify.xposed.modules.quicksettings.ColorizeNotificationView
 import com.drdisagree.iconify.xposed.modules.quicksettings.HeaderClock
@@ -130,7 +131,9 @@ object EntryList {
         modPacks.addAll(topPriorityCommonModPacks)
 
         when (packageName) {
-            FRAMEWORK_PACKAGE -> {}
+            FRAMEWORK_PACKAGE -> {
+                modPacks.add(ScreenOffAnimation::class.java)
+            }
 
             SYSTEMUI_PACKAGE -> {
                 if (!HookEntry.isChildProcess) {
