@@ -1,8 +1,5 @@
 package com.drdisagree.iconify.xposed.modules.misc
 
-import android.animation.Animator
-import android.animation.AnimatorListenerAdapter
-import android.animation.ValueAnimator
 import android.content.Context
 import android.view.Display
 import com.drdisagree.iconify.data.keys.XposedKey
@@ -11,7 +8,6 @@ import com.drdisagree.iconify.xposed.core.PackageParam
 import com.drdisagree.iconify.xposed.core.hook.hookMethod
 import com.drdisagree.iconify.xposed.core.hook.proceedWithArgs
 import com.drdisagree.iconify.xposed.core.log.log
-import com.drdisagree.iconify.xposed.core.reflect.callMethod
 import com.drdisagree.iconify.xposed.core.reflect.callMethodSilently
 import com.drdisagree.iconify.xposed.core.reflect.callStaticMethodSilently
 import com.drdisagree.iconify.xposed.core.reflect.findClass
@@ -32,17 +28,10 @@ class ScreenOffAnimation(context: Context) : ModPack(context) {
         Collections.synchronizedMap(WeakHashMap())
     private var powerManagerService: Any? = null
     private var requestedDozeAfterScreenOff: Boolean? = null
-    private var screenOnAnimation = false
-    private var wakeDisplayPowerState: Any? = null
-    private var isWakeLevelHeld = false
-    private var wakeDuration = DEFAULT_WAKE_DURATION
-    private var isWakePreparing = false
-    private var wakeAnimator: ValueAnimator? = null
 
     override fun updatePrefs(vararg key: String) {
         animationStyle = Xprefs.getString(XposedKey.SCREEN_OFF_ANIMATION).toIntOrNull()
             ?: ScreenOffRenderer.STYLE_NONE
-        screenOnAnimation = Xprefs.getBoolean(XposedKey.SCREEN_ON_ANIMATION)
 
         applyDozeAfterScreenOff()
     }
@@ -102,35 +91,6 @@ class ScreenOffAnimation(context: Context) : ModPack(context) {
                     ?: Display.STATE_UNKNOWN
             }
 
-        displayPowerStateClass
-            .hookMethod("setColorFadeLevel")
-            .parameters(Float::class.javaPrimitiveType)
-            .intercept { chain ->
-                if (wakeDisplayPowerState != null &&
-                    chain.thisObject === wakeDisplayPowerState &&
-                    chain.args[0] == 1f
-                ) {
-                    isWakeLevelHeld = true
-                    null
-                } else {
-                    chain.proceed()
-                }
-            }
-
-        displayPowerStateClass
-            .hookMethod("dismissColorFade")
-            .intercept { chain ->
-                val displayPowerState = chain.thisObject
-                if (displayPowerState == null || displayPowerState !== wakeDisplayPowerState) {
-                    return@intercept chain.proceed()
-                }
-
-                wakeDisplayPowerState = null
-                isWakeLevelHeld = false
-                startWakeAnimation(displayPowerState)
-                null
-            }
-
         colorFadeClass
             .hookMethod("prepare")
             .parameters(Context::class.java, Int::class.javaPrimitiveType)
@@ -177,35 +137,9 @@ class ScreenOffAnimation(context: Context) : ModPack(context) {
     }
 
     private fun handleScreenStateChange(chain: XposedInterface.Chain): Any? {
-        val target = chain.args.firstOrNull()
-
-        wakeAnimator?.let { animator ->
-            if (target == Display.STATE_ON) return null
-            animator.end()
-        }
-
-        if (target == Display.STATE_ON) {
-            val displayPowerState = try {
-                getWakeDisplayPowerState(chain.thisObject)
-            } catch (throwable: Throwable) {
-                log(this, throwable)
-                null
-            } ?: return chain.proceed()
-
-            wakeDisplayPowerState = displayPowerState
-            isWakeLevelHeld = false
-            return try {
-                chain.proceed()
-            } finally {
-                wakeDisplayPowerState = null
-                if (isWakeLevelHeld) {
-                    isWakeLevelHeld = false
-                    displayPowerState.callMethodSilently("setColorFadeLevel", 1f)
-                }
-            }
-        }
-
-        if (animationStyle == ScreenOffRenderer.STYLE_NONE || target != Display.STATE_OFF) {
+        if (animationStyle == ScreenOffRenderer.STYLE_NONE ||
+            chain.args.firstOrNull() != Display.STATE_OFF
+        ) {
             return chain.proceed()
         }
 
@@ -224,83 +158,6 @@ class ScreenOffAnimation(context: Context) : ModPack(context) {
         if (transitionIndex < 0) return chain.proceed()
 
         return chain.proceedWithArgs { args -> args[transitionIndex] = true }
-    }
-
-    private fun getWakeDisplayPowerState(displayPowerController: Any?): Any? {
-        if (!screenOnAnimation || !ScreenOffRenderer.supportsWake(animationStyle)) return null
-        if (displayPowerController.getFieldSilently("mDisplayId") != Display.DEFAULT_DISPLAY) {
-            return null
-        }
-
-        val policy = displayPowerController
-            .getFieldSilently("mPowerRequest")
-            .getFieldSilently("policy") as? Int ?: return null
-        if (policy != POLICY_DIM && policy != POLICY_BRIGHT) return null
-
-        if (displayPowerController
-                .getFieldSilently("mDisplayPowerProximityStateController")
-                .callMethodSilently("isScreenOffBecauseOfProximity") == true
-        ) {
-            return null
-        }
-
-        val displayPowerState = displayPowerController.getFieldSilently("mPowerState")
-            ?: return null
-        if (displayPowerState.callMethodSilently("getColorFadeLevel") != 0f) return null
-
-        wakeDuration = (displayPowerController
-            .getFieldSilently("mColorFadeOffAnimator") as? Animator)
-            ?.duration
-            ?.takeIf { it > 0 }
-            ?: DEFAULT_WAKE_DURATION
-
-        return displayPowerState
-    }
-
-    private fun startWakeAnimation(displayPowerState: Any) {
-        val started = try {
-            isWakePreparing = true
-            val prepared = try {
-                displayPowerState.callMethod(
-                    "prepareColorFade",
-                    mContext,
-                    MODE_WARM_UP
-                ) == true
-            } finally {
-                isWakePreparing = false
-            }
-
-            if (prepared) {
-                wakeAnimator = ValueAnimator.ofFloat(0f, 1f).apply {
-                    duration = wakeDuration
-                    addUpdateListener { animator ->
-                        displayPowerState.callMethodSilently(
-                            "setColorFadeLevel",
-                            animator.animatedValue as Float
-                        )
-                    }
-                    addListener(object : AnimatorListenerAdapter() {
-                        override fun onAnimationEnd(animation: Animator) {
-                            wakeAnimator = null
-                            displayPowerState.callMethodSilently("setColorFadeLevel", 1f)
-                            displayPowerState.callMethodSilently("dismissColorFade")
-                        }
-                    })
-                    start()
-                }
-            }
-
-            prepared
-        } catch (throwable: Throwable) {
-            log(this, throwable)
-            false
-        }
-
-        if (!started) {
-            wakeAnimator = null
-            displayPowerState.callMethodSilently("setColorFadeLevel", 1f)
-            displayPowerState.callMethodSilently("dismissColorFade")
-        }
     }
 
     private fun shouldForceScreenOffTransition(displayPowerController: Any?): Boolean {
@@ -325,7 +182,6 @@ class ScreenOffAnimation(context: Context) : ModPack(context) {
 
         var renderer: ScreenOffRenderer? = null
         var context: Context? = null
-        var isWaking = false
         val shouldAnimate = try {
             val colorFade = chain.thisObject
             val mode = chain.args[1] as Int
@@ -337,24 +193,19 @@ class ScreenOffAnimation(context: Context) : ModPack(context) {
 
             val isTurningOff = mode == MODE_COOL_DOWN ||
                     (mode == MODE_FADE && screenState == Display.STATE_ON)
-            isWaking = isWakePreparing && mode == MODE_WARM_UP
 
             renderer != null && context != null && style != ScreenOffRenderer.STYLE_NONE &&
-                    (isTurningOff || isWaking) && !hasColorLayerSurface(colorFade)
+                    isTurningOff && !hasColorLayerSurface(colorFade)
         } catch (throwable: Throwable) {
             log(this, throwable)
             false
         }
 
-        if (!shouldAnimate) return if (isWaking) false else chain.proceed()
+        if (!shouldAnimate) return chain.proceed()
 
         val prepared = chain.proceedWithArgs { args -> args[1] = MODE_COOL_DOWN }
         if (prepared == true) {
-            if (!renderer!!.prepare(context!!, animationStyle, isWaking) &&
-                isWaking
-            ) {
-                return false
-            }
+            renderer!!.prepare(context!!, animationStyle)
         }
         return prepared
     }
@@ -384,11 +235,7 @@ class ScreenOffAnimation(context: Context) : ModPack(context) {
     companion object {
         private const val POLICY_OFF = 0
         private const val POLICY_DOZE = 1
-        private const val POLICY_DIM = 2
-        private const val POLICY_BRIGHT = 3
-        private const val MODE_WARM_UP = 0
         private const val MODE_COOL_DOWN = 1
         private const val MODE_FADE = 2
-        private const val DEFAULT_WAKE_DURATION = 400L
     }
 }
