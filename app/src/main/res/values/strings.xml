@@ -989,6 +989,8 @@
     <string name="hide_ls_statusbar_title">Hide LS Statusbar</string>
     <string name="hide_ls_statusbar_desc">Hide statusbar on lockscreen</string>
     <string name="screen_off_animation_title">Screen off animation</string>
+    <string name="screen_on_animation_title">Screen on animation</string>
+    <string name="screen_on_animation_desc">Play the screen off animation in reverse when the screen turns on</string>
     <string name="screen_off_animation_default">Default</string>
     <string name="screen_off_animation_crt">CRT</string>
     <string name="screen_off_animation_scale">Scale down</string>

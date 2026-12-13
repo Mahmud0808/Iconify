@@ -202,9 +202,34 @@ class ScreenOffRenderer(private val colorFade: Any) {
     private val shatterVbo = IntArray(1)
     private var shatterVertexCount = 0
 
-    fun prepare(context: Context, style: Int): Boolean {
+    private var isWake = false
+    private var wakeProgram = 0
+    private var wkPosLoc = 0
+    private var wkProjLoc = 0
+    private var wkAnchorLoc = 0
+    private var wkMinDimLoc = 0
+    private var wkMaxRLoc = 0
+    private var wkTLoc = 0
+    private var wkModeLoc = 0
+    private var wkFeatherLoc = 0
+    private var wkAccentLoc = 0
+    private var wkCornerLoc = 0
+    private var wkDirLoc = 0
+    private var wkFrontLoc = 0
+    private var wkRadiusLoc = 0
+    private var wkResLoc = 0
+    private var wkCollapseLoc = 0
+    private var wkSuctionLoc = 0
+    private var wkSwirlLoc = 0
+    private var wkHorizonLoc = 0
+    private var wkGlowLoc = 0
+    private var wkBrightnessLoc = 0
+
+    fun prepare(context: Context, style: Int, isWake: Boolean): Boolean {
         release()
+        if (isWake && !supportsWake(style)) return false
         this.style = style
+        this.isWake = isWake
 
         return try {
             displayId = colorFade.getField("mDisplayId") as Int
@@ -230,8 +255,12 @@ class ScreenOffRenderer(private val colorFade: Any) {
 
             if (!attachEglContext()) return false
             val glOk = try {
-                setupScreenshotTexture(rotation)
-                initGLShaders() && !checkGlErrors("prepare")
+                if (isWake) {
+                    initWakeShaders() && !checkGlErrors("prepare")
+                } else {
+                    setupScreenshotTexture(rotation)
+                    initGLShaders() && !checkGlErrors("prepare")
+                }
             } finally {
                 detachEglContext()
             }
@@ -242,7 +271,7 @@ class ScreenOffRenderer(private val colorFade: Any) {
             }
 
             isActive = true
-            repeat(DEJANK_FRAMES) { draw(1.0f) }
+            repeat(DEJANK_FRAMES) { draw(if (isWake) 0f else 1f) }
             if (!isActive) release()
             isActive
         } catch (throwable: Throwable) {
@@ -265,7 +294,9 @@ class ScreenOffRenderer(private val colorFade: Any) {
                 GLES20.glClearColor(0f, 0f, 0f, 1f)
                 GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT)
 
-                when (style) {
+                if (isWake) {
+                    drawWake(level.coerceIn(0.0f, 1.0f))
+                } else when (style) {
                     STYLE_CRT -> {
                         if (level < HSTRETCH_DURATION) {
                             drawHStretch(1.0f - (level / HSTRETCH_DURATION))
@@ -305,7 +336,8 @@ class ScreenOffRenderer(private val colorFade: Any) {
 
         val hasGlObjects = texProgram != 0 || solidProgram != 0 || blackholeProgram != 0 ||
                 burnProgram != 0 || particleProgram != 0 || grainProgram != 0 ||
-                grainVbo[0] != 0 || fxProgram != 0 || shatterProgram != 0 || shatterVbo[0] != 0
+                grainVbo[0] != 0 || fxProgram != 0 || shatterProgram != 0 ||
+                shatterVbo[0] != 0 || wakeProgram != 0
 
         if (hasGlObjects) {
             try {
@@ -333,6 +365,7 @@ class ScreenOffRenderer(private val colorFade: Any) {
         shatterProgram = 0
         shatterVbo[0] = 0
         shatterVertexCount = 0
+        wakeProgram = 0
     }
 
     private fun attachEglContext(): Boolean =
@@ -601,6 +634,45 @@ class ScreenOffRenderer(private val colorFade: Any) {
         return true
     }
 
+    private fun initWakeShaders(): Boolean {
+        solidProgram = createProgram(
+            ScreenOffShaders.SOLID_VERTEX_SHADER,
+            ScreenOffShaders.SOLID_FRAGMENT_SHADER
+        )
+        wakeProgram = createProgram(
+            ScreenOffShaders.BLACKHOLE_VERTEX_SHADER,
+            ScreenOffShaders.WAKE_FRAGMENT_SHADER
+        )
+        GLES20.glReleaseShaderCompiler()
+        if (solidProgram == 0 || wakeProgram == 0) return false
+
+        solidPosLoc = GLES20.glGetAttribLocation(solidProgram, "a_pos")
+        solidProjLoc = GLES20.glGetUniformLocation(solidProgram, "u_proj")
+        solidColorLoc = GLES20.glGetUniformLocation(solidProgram, "u_color")
+
+        wkPosLoc = GLES20.glGetAttribLocation(wakeProgram, "a_pos")
+        wkProjLoc = GLES20.glGetUniformLocation(wakeProgram, "u_proj")
+        wkAnchorLoc = GLES20.glGetUniformLocation(wakeProgram, "u_anchor")
+        wkMinDimLoc = GLES20.glGetUniformLocation(wakeProgram, "u_min_dim")
+        wkMaxRLoc = GLES20.glGetUniformLocation(wakeProgram, "u_max_r")
+        wkTLoc = GLES20.glGetUniformLocation(wakeProgram, "u_t")
+        wkModeLoc = GLES20.glGetUniformLocation(wakeProgram, "u_mode")
+        wkFeatherLoc = GLES20.glGetUniformLocation(wakeProgram, "u_feather")
+        wkAccentLoc = GLES20.glGetUniformLocation(wakeProgram, "u_accent")
+        wkCornerLoc = GLES20.glGetUniformLocation(wakeProgram, "u_corner")
+        wkDirLoc = GLES20.glGetUniformLocation(wakeProgram, "u_dir")
+        wkFrontLoc = GLES20.glGetUniformLocation(wakeProgram, "u_front")
+        wkRadiusLoc = GLES20.glGetUniformLocation(wakeProgram, "u_radius")
+        wkResLoc = GLES20.glGetUniformLocation(wakeProgram, "u_res")
+        wkCollapseLoc = GLES20.glGetUniformLocation(wakeProgram, "u_collapse")
+        wkSuctionLoc = GLES20.glGetUniformLocation(wakeProgram, "u_suction")
+        wkSwirlLoc = GLES20.glGetUniformLocation(wakeProgram, "u_swirl")
+        wkHorizonLoc = GLES20.glGetUniformLocation(wakeProgram, "u_horizon")
+        wkGlowLoc = GLES20.glGetUniformLocation(wakeProgram, "u_glow")
+        wkBrightnessLoc = GLES20.glGetUniformLocation(wakeProgram, "u_brightness")
+        return true
+    }
+
     private fun initShatterShader(): Boolean {
         shatterProgram = createProgram(
             ScreenOffShaders.SHATTER_VERTEX_SHADER,
@@ -657,6 +729,7 @@ class ScreenOffRenderer(private val colorFade: Any) {
         if (fxProgram != 0) GLES20.glDeleteProgram(fxProgram)
         if (shatterProgram != 0) GLES20.glDeleteProgram(shatterProgram)
         if (shatterVbo[0] != 0) GLES20.glDeleteBuffers(1, shatterVbo, 0)
+        if (wakeProgram != 0) GLES20.glDeleteProgram(wakeProgram)
         checkGlErrors("glDeleteProgram")
     }
 
@@ -870,6 +943,120 @@ class ScreenOffRenderer(private val colorFade: Any) {
         }
 
         drawFullScreenQuad(fxPosLoc)
+    }
+
+    private fun drawWake(level: Float) {
+        when (style) {
+            STYLE_CRT -> drawWakeCrt(level)
+            STYLE_SHUTTER -> drawWakeShutter(level)
+            STYLE_IRIS -> drawWakeMask(WAKE_MODE_IRIS, level)
+            STYLE_BLACKHOLE -> drawWakeMask(WAKE_MODE_HOLE, level)
+            STYLE_PEEL -> drawWakeMask(WAKE_MODE_PEEL, level)
+            STYLE_RIPPLE -> drawWakeMask(WAKE_MODE_RIPPLE, level)
+        }
+    }
+
+    private fun drawWakeCrt(level: Float) {
+        if (level < HSTRETCH_DURATION) {
+            val ag = scurve(1.0f - (level / HSTRETCH_DURATION), 8.0f)
+            if (ag < 1.0f) {
+                setHStretchQuad(ag)
+                val c = 1.0f - ag * 0.75f
+                drawSolidQuad(c, c, c, 1.0f)
+            }
+        } else {
+            val ag = scurve(1.0f - ((level - HSTRETCH_DURATION) / VSTRETCH_DURATION), 8.0f)
+            val userW = (if (swapAxes) displayHeight else displayWidth).toFloat()
+            val userH = (if (swapAxes) displayWidth else displayHeight).toFloat()
+            setCenteredUserQuad(userW, max(1.0f, userH - (userH * ag)))
+            drawSolidQuad(ag, ag, ag, ag)
+        }
+    }
+
+    private fun drawWakeShutter(level: Float) {
+        val width = displayWidth.toFloat()
+        val height = displayHeight.toFloat()
+        val panel = ceil((if (swapAxes) width else height) * 0.5f * (1.0f - level))
+        val dim = 1.0f - (SHUTTER_MIN_BRIGHTNESS + (1.0f - SHUTTER_MIN_BRIGHTNESS) * level)
+
+        if (swapAxes) {
+            setQuad(vertexBuffer, panel, 0f, width - 2f * panel, height)
+        } else {
+            setQuad(vertexBuffer, 0f, panel, width, height - 2f * panel)
+        }
+        drawSolidQuad(0f, 0f, 0f, dim)
+    }
+
+    private fun drawWakeMask(mode: Float, level: Float) {
+        val width = displayWidth.toFloat()
+        val height = displayHeight.toFloat()
+        val minDim = max(1.0f, min(width, height))
+        val anchorY = powerButtonAnchorY()
+        val t = 1.0f - level
+
+        setQuad(vertexBuffer, 0f, 0f, width, height)
+
+        GLES20.glUseProgram(wakeProgram)
+        GLES20.glUniformMatrix4fv(wkProjLoc, 1, false, projMatrix, 0)
+        GLES20.glUniform2f(wkResLoc, width, height)
+        GLES20.glUniform1f(wkMinDimLoc, minDim)
+        GLES20.glUniform1f(wkMaxRLoc, anchorMaxR(anchorY, minDim))
+        GLES20.glUniform1f(wkTLoc, t)
+        GLES20.glUniform1f(wkModeLoc, mode)
+        setAccentUniform(wkAccentLoc)
+
+        when (mode) {
+            WAKE_MODE_IRIS -> {
+                val feather = max(2.0f, minDim * IRIS_FEATHER_FRACTION)
+                GLES20.glUniform2f(wkAnchorLoc, width * 0.5f, height * 0.5f)
+                GLES20.glUniform1f(wkFeatherLoc, feather)
+                GLES20.glUniform1f(
+                    wkFrontLoc,
+                    (0.5f * hypot(width, height) + feather) * level
+                )
+            }
+
+            WAKE_MODE_PEEL -> {
+                val cornerY = if (anchorY >= height * 0.5f) height else 0f
+                val dx = -width
+                val dy = height - 2f * cornerY
+                val span = max(1.0f, hypot(dx, dy))
+                val radius = max(2.0f, PEEL_RADIUS_FRACTION * minDim)
+                val start = -2.5f * radius - 1.0f
+                GLES20.glUniform2f(wkAnchorLoc, width, anchorY)
+                GLES20.glUniform2f(wkCornerLoc, width, cornerY)
+                GLES20.glUniform2f(wkDirLoc, dx / span, dy / span)
+                GLES20.glUniform1f(wkRadiusLoc, radius)
+                GLES20.glUniform1f(wkFrontLoc, start + (span + radius + 1.0f - start) * t)
+            }
+
+            WAKE_MODE_HOLE -> {
+                GLES20.glUniform2f(wkAnchorLoc, width, anchorY)
+                GLES20.glUniform1f(wkCollapseLoc, t * (0.65f + 0.35f * t))
+                GLES20.glUniform1f(wkSuctionLoc, smoothstep(0.0f, 0.75f, t))
+                GLES20.glUniform1f(wkSwirlLoc, 0.85f * smoothstep(0.0f, 0.85f, t))
+                GLES20.glUniform1f(wkHorizonLoc, 0.045f * smoothstep(0.15f, 0.90f, t))
+                GLES20.glUniform1f(
+                    wkGlowLoc,
+                    0.25f * sin(t * PI).toFloat() *
+                            smoothstep(0.0f, 0.20f, t) * (1.0f - smoothstep(0.75f, 0.96f, t))
+                )
+                GLES20.glUniform1f(wkFeatherLoc, 0.003f * smoothstep(0.0f, 0.05f, t))
+                GLES20.glUniform1f(wkBrightnessLoc, 1.0f - smoothstep(0.68f, 0.98f, t))
+            }
+
+            else -> GLES20.glUniform2f(wkAnchorLoc, width, anchorY)
+        }
+
+        GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, 0)
+        vertexBuffer.position(0)
+        GLES20.glEnableVertexAttribArray(wkPosLoc)
+        GLES20.glVertexAttribPointer(wkPosLoc, 2, GLES20.GL_FLOAT, false, 0, vertexBuffer)
+
+        GLES20.glDrawArrays(GLES20.GL_TRIANGLE_FAN, 0, 4)
+
+        GLES20.glDisableVertexAttribArray(wkPosLoc)
+        GLES20.glUseProgram(0)
     }
 
     private fun drawShatter(level: Float) {
@@ -1137,6 +1324,21 @@ class ScreenOffRenderer(private val colorFade: Any) {
         const val STYLE_THERMAL = 13
         const val STYLE_PEEL = 14
         const val STYLE_RIPPLE = 15
+
+        private const val WAKE_MODE_IRIS = 0f
+        private const val WAKE_MODE_HOLE = 1f
+        private const val WAKE_MODE_PEEL = 2f
+        private const val WAKE_MODE_RIPPLE = 3f
+        private val WAKE_STYLES = setOf(
+            STYLE_CRT,
+            STYLE_IRIS,
+            STYLE_SHUTTER,
+            STYLE_BLACKHOLE,
+            STYLE_PEEL,
+            STYLE_RIPPLE
+        )
+
+        fun supportsWake(style: Int): Boolean = style in WAKE_STYLES
 
         private const val HSTRETCH_DURATION = 0.5f
         private const val VSTRETCH_DURATION = 1.0f - HSTRETCH_DURATION

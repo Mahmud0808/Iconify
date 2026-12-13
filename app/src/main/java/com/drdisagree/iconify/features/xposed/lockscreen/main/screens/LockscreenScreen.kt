@@ -16,6 +16,7 @@ import com.drdisagree.iconify.core.preferences.stringRes
 import com.drdisagree.iconify.core.ui.components.others.PreviewComposable
 import com.drdisagree.iconify.data.keys.XposedKey
 import com.drdisagree.iconify.features.common.viewmodels.SystemActionViewModel
+import com.drdisagree.iconify.xposed.modules.extras.utils.screenoff.ScreenOffRenderer
 import kotlin.math.roundToInt
 
 val lockscreenPreferences = preferenceScreen {
@@ -134,6 +135,15 @@ val lockscreenPreferences = preferenceScreen {
             entryValues = arrayRes(R.array.screen_off_animation_values),
         )
 
+        switch(
+            key = XposedKey.SCREEN_ON_ANIMATION,
+            title = stringRes(R.string.screen_on_animation_title),
+            summary = { stringRes(R.string.screen_on_animation_desc) },
+            isVisible = { pref ->
+                pref.getString(XposedKey.SCREEN_OFF_ANIMATION).toIntOrNull()
+                    ?.let(ScreenOffRenderer::supportsWake) == true
+            }
+        )
     }
 }
 

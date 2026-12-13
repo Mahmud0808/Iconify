@@ -628,4 +628,105 @@ void main() {
     gl_FragColor = vec4(min(c, vec3(1.0)), 1.0);
 }
 """
+
+    const val WAKE_FRAGMENT_SHADER = FRAGMENT_PRECISION + """
+uniform vec2 u_res;
+uniform vec2 u_anchor;
+uniform float u_min_dim;
+uniform float u_max_r;
+uniform float u_t;
+uniform float u_mode;
+uniform float u_feather;
+uniform vec3 u_accent;
+uniform vec2 u_corner;
+uniform vec2 u_dir;
+uniform float u_front;
+uniform float u_radius;
+uniform float u_collapse;
+uniform float u_suction;
+uniform float u_swirl;
+uniform float u_horizon;
+uniform float u_glow;
+uniform float u_brightness;
+varying vec2 v_pos;
+vec4 iris() {
+    float d = distance(v_pos, u_anchor);
+    return vec4(0.0, 0.0, 0.0, smoothstep(u_front - u_feather, u_front, d));
+}
+vec4 hole() {
+    if (u_brightness <= 0.0001) {
+        return vec4(0.0, 0.0, 0.0, 1.0);
+    }
+    vec2 p = (v_pos - u_anchor) / u_min_dim;
+    float dist = length(p);
+    float rn = dist / u_max_r;
+    float invScale = 1.0 / max(1.0 - u_collapse, 0.0001);
+    float grav = 1.0 + 1.15 * u_suction * exp(-2.2 * rn);
+    vec2 q = p * (invScale * grav);
+    q.y *= 1.0 + 0.75 * u_suction * exp(-2.0 * abs(p.x));
+    float angle = u_swirl * exp(-1.6 * rn);
+    float ca = cos(angle);
+    float sa = sin(angle);
+    q = vec2(q.x * ca - q.y * sa, q.x * sa + q.y * ca);
+    vec2 srcNorm = (u_anchor + q * u_min_dim) / u_res;
+    vec2 edgeDist = min(srcNorm, 1.0 - srcNorm);
+    float minEdge = min(edgeDist.x, edgeDist.y);
+    float mask = (u_feather <= 0.0)
+            ? step(0.0, minEdge)
+            : smoothstep(0.0, u_feather, minEdge);
+    float horizon = (u_horizon <= 0.0) ? 1.0 : smoothstep(0.0, u_horizon, dist);
+    float visible = mask * horizon * u_brightness;
+    float rim = 0.0;
+    if (u_glow > 0.0001) {
+        float rimDist = (dist - u_horizon * 1.35) / 0.04;
+        rim = exp(-rimDist * rimDist) * u_glow;
+    }
+    return vec4(vec3(rim), 1.0 - visible);
+}
+vec4 peel() {
+    float s = dot(v_pos - u_corner, u_dir);
+    float x = s - u_front;
+    float r = u_radius;
+    if (x >= r) {
+        return vec4(0.0, 0.0, 0.0, 0.45 * (1.0 - smoothstep(0.0, r * 1.5, x - r)));
+    }
+    if (x <= -r) {
+        return vec4(0.0, 0.0, 0.0, 1.0);
+    }
+    float phi = 3.14159265 - asin(clamp(x / r, -1.0, 1.0));
+    if (u_front - r * phi < 0.0) {
+        return x > 0.0 ? vec4(0.0, 0.0, 0.0, 0.45) : vec4(0.0, 0.0, 0.0, 1.0);
+    }
+    float shade = 0.35 + 0.65 * (-cos(phi));
+    return vec4(u_accent * (0.1 * shade), 1.0 - shade * 0.9);
+}
+vec4 ripple() {
+    vec2 dv = v_pos - u_anchor;
+    float rn = length(dv) / (u_min_dim * u_max_r);
+    float front = u_t * 1.6;
+    if (rn >= front) {
+        return vec4(0.0);
+    }
+    float k = front - rn;
+    float sink = 1.0 - smoothstep(0.0, 0.5, k);
+    if (sink <= 0.0) {
+        return vec4(0.0, 0.0, 0.0, 1.0);
+    }
+    float ph = rn * 46.0 - u_t * 30.0;
+    float spec = pow(max(cos(ph), 0.0), 6.0) * exp(-k * 3.0) * 0.35
+            * smoothstep(0.0, 0.04, k);
+    return vec4(mix(vec3(1.0), u_accent, 0.5) * (spec * sink), 1.0 - sink);
+}
+void main() {
+    if (u_mode < 0.5) {
+        gl_FragColor = iris();
+    } else if (u_mode < 1.5) {
+        gl_FragColor = hole();
+    } else if (u_mode < 2.5) {
+        gl_FragColor = peel();
+    } else {
+        gl_FragColor = ripple();
+    }
+}
+"""
 }
