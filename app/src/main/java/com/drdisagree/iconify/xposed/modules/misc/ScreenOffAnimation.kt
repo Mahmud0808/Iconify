@@ -9,8 +9,11 @@ import com.drdisagree.iconify.xposed.core.hook.hookMethod
 import com.drdisagree.iconify.xposed.core.hook.proceedWithArgs
 import com.drdisagree.iconify.xposed.core.log.log
 import com.drdisagree.iconify.xposed.core.reflect.callMethodSilently
+import com.drdisagree.iconify.xposed.core.reflect.callStaticMethodSilently
 import com.drdisagree.iconify.xposed.core.reflect.findClass
+import com.drdisagree.iconify.xposed.core.reflect.getField
 import com.drdisagree.iconify.xposed.core.reflect.getFieldSilently
+import com.drdisagree.iconify.xposed.core.reflect.setField
 import com.drdisagree.iconify.xposed.modules.extras.utils.screenoff.ScreenOffRenderer
 import com.drdisagree.iconify.xposed.utils.XPrefs.Xprefs
 import io.github.libxposed.api.XposedInterface
@@ -23,10 +26,14 @@ class ScreenOffAnimation(context: Context) : ModPack(context) {
     private var pendingScreenState = Display.STATE_UNKNOWN
     private val renderers: MutableMap<Any, ScreenOffRenderer> =
         Collections.synchronizedMap(WeakHashMap())
+    private var powerManagerService: Any? = null
+    private var requestedDozeAfterScreenOff: Boolean? = null
 
     override fun updatePrefs(vararg key: String) {
         animationStyle = Xprefs.getString(XposedKey.SCREEN_OFF_ANIMATION).toIntOrNull()
             ?: ScreenOffRenderer.STYLE_NONE
+
+        applyDozeAfterScreenOff()
     }
 
     override fun handleLoadPackage(packageParam: PackageParam) {
@@ -51,6 +58,30 @@ class ScreenOffAnimation(context: Context) : ModPack(context) {
             .hookMethod("animateScreenStateChange")
             .suppressError()
             .intercept { chain -> handleScreenStateChange(chain) }
+
+        findClass(
+            "com.android.server.power.PowerManagerService",
+            suppressError = true
+        )
+            .hookMethod("setDozeAfterScreenOffInternal")
+            .parameters(Boolean::class.javaPrimitiveType)
+            .suppressError()
+            .intercept { chain ->
+                val requested = chain.args[0] as? Boolean
+                    ?: return@intercept chain.proceed()
+
+                powerManagerService = chain.thisObject
+                requestedDozeAfterScreenOff = requested
+
+                chain.proceedWithArgs { args ->
+                    args[0] = requested || animationStyle != ScreenOffRenderer.STYLE_NONE
+                }
+            }
+
+        powerManagerService = findClass("android.os.ServiceManager", suppressError = true)
+            .callStaticMethodSilently("getService", "power")
+            .getFieldSilently("this\$0")
+        applyDozeAfterScreenOff()
 
         displayPowerStateClass
             .hookMethod("prepareColorFade")
@@ -84,6 +115,25 @@ class ScreenOffAnimation(context: Context) : ModPack(context) {
             .runBefore { chain ->
                 chain.thisObject?.let { renderers[it] }?.release()
             }
+    }
+
+    private fun applyDozeAfterScreenOff() {
+        val powerManagerService = powerManagerService ?: return
+
+        try {
+            synchronized(powerManagerService.getField("mLock")) {
+                val requested = requestedDozeAfterScreenOff
+                    ?: (powerManagerService.getField("mDozeAfterScreenOff") as Boolean)
+                        .also { requestedDozeAfterScreenOff = it }
+
+                powerManagerService.setField(
+                    "mDozeAfterScreenOff",
+                    requested || animationStyle != ScreenOffRenderer.STYLE_NONE
+                )
+            }
+        } catch (throwable: Throwable) {
+            log(this, throwable)
+        }
     }
 
     private fun handleScreenStateChange(chain: XposedInterface.Chain): Any? {
