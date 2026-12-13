@@ -8,6 +8,7 @@ import com.drdisagree.iconify.xposed.core.PackageParam
 import com.drdisagree.iconify.xposed.core.hook.hookMethod
 import com.drdisagree.iconify.xposed.core.hook.proceedWithArgs
 import com.drdisagree.iconify.xposed.core.log.log
+import com.drdisagree.iconify.xposed.core.reflect.callMethodSilently
 import com.drdisagree.iconify.xposed.core.reflect.findClass
 import com.drdisagree.iconify.xposed.core.reflect.getFieldSilently
 import com.drdisagree.iconify.xposed.modules.extras.utils.screenoff.ScreenOffRenderer
@@ -43,6 +44,14 @@ class ScreenOffAnimation(context: Context) : ModPack(context) {
             return
         }
 
+        findClass(
+            "com.android.server.display.DisplayPowerController",
+            suppressError = true
+        )
+            .hookMethod("animateScreenStateChange")
+            .suppressError()
+            .intercept { chain -> handleScreenStateChange(chain) }
+
         displayPowerStateClass
             .hookMethod("prepareColorFade")
             .parameters(Context::class.java, Int::class.javaPrimitiveType)
@@ -75,6 +84,46 @@ class ScreenOffAnimation(context: Context) : ModPack(context) {
             .runBefore { chain ->
                 chain.thisObject?.let { renderers[it] }?.release()
             }
+    }
+
+    private fun handleScreenStateChange(chain: XposedInterface.Chain): Any? {
+        if (animationStyle == ScreenOffRenderer.STYLE_NONE ||
+            chain.args.firstOrNull() != Display.STATE_OFF
+        ) {
+            return chain.proceed()
+        }
+
+        val transitionIndex = try {
+            val parameterTypes = chain.executable.parameterTypes
+            val index = parameterTypes.indexOfLast { it == Boolean::class.javaPrimitiveType }
+
+            if (index > 0 && chain.args[index] == false &&
+                shouldForceScreenOffTransition(chain.thisObject)
+            ) index else -1
+        } catch (throwable: Throwable) {
+            log(this, throwable)
+            -1
+        }
+
+        if (transitionIndex < 0) return chain.proceed()
+
+        return chain.proceedWithArgs { args -> args[transitionIndex] = true }
+    }
+
+    private fun shouldForceScreenOffTransition(displayPowerController: Any?): Boolean {
+        val policy = displayPowerController
+            .getFieldSilently("mPowerRequest")
+            .getFieldSilently("policy") as? Int ?: return false
+        if (policy != POLICY_OFF && policy != POLICY_DOZE) return false
+
+        val screenState = displayPowerController
+            .getFieldSilently("mPowerState")
+            .callMethodSilently("getScreenState") as? Int
+        if (screenState != Display.STATE_ON) return false
+
+        return displayPowerController
+            .getFieldSilently("mDisplayPowerProximityStateController")
+            .callMethodSilently("isScreenOffBecauseOfProximity") != true
     }
 
     private fun handlePrepare(chain: XposedInterface.Chain): Any? {
@@ -134,6 +183,8 @@ class ScreenOffAnimation(context: Context) : ModPack(context) {
     }
 
     companion object {
+        private const val POLICY_OFF = 0
+        private const val POLICY_DOZE = 1
         private const val MODE_COOL_DOWN = 1
         private const val MODE_FADE = 2
     }
