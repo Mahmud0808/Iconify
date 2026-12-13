@@ -25,11 +25,12 @@ data class ClockElementEdit(
     val y: Float = 0f,
     val size: Float = 0f,
     val color: String = "",
-    val rotation: Float = 0f
+    val rotation: Float = 0f,
+    val hideLeadingZero: Boolean = false
 ) {
     val isEmpty: Boolean
         get() = font.isEmpty() && x == 0f && y == 0f && size == 0f && color.isEmpty() &&
-                rotation == 0f
+                rotation == 0f && !hideLeadingZero
 }
 
 enum class ClockElementType { TIME, DATE, TEXT }
@@ -70,6 +71,7 @@ object ClockCustomizer {
     private val originalTypefaces = WeakHashMap<TextView, Typeface>()
     private val originalTextSizes = WeakHashMap<TextView, Float>()
     private val originalTextColors = WeakHashMap<TextView, ColorStateList>()
+    private val original12HourFormats = WeakHashMap<TextClock, CharSequence>()
     private val builtClocks = WeakHashMap<ViewGroup, List<CustomClockElement>>()
     private val fileTypefaces = HashMap<String, Pair<Long, Typeface>>()
 
@@ -99,7 +101,8 @@ object ClockCustomizer {
                     y = edit.optDouble("y", 0.0).toFloat(),
                     size = edit.optDouble("s", 0.0).toFloat().takeIf { it >= MIN_TEXT_SIZE } ?: 0f,
                     color = edit.optString("c"),
-                    rotation = edit.optDouble("r", 0.0).toFloat()
+                    rotation = edit.optDouble("r", 0.0).toFloat(),
+                    hideLeadingZero = edit.optBoolean("z", false)
                 )
             }
         }
@@ -121,6 +124,7 @@ object ClockCustomizer {
                         .put("s", edit.size.toDouble())
                         .put("c", edit.color)
                         .put("r", edit.rotation.toDouble())
+                        .put("z", edit.hideLeadingZero)
                 )
             }
             if (styleJson.length() > 0) root.put(style.toString(), styleJson)
@@ -249,6 +253,20 @@ object ClockCustomizer {
                 textView.typeface ?: Typeface.DEFAULT
             }
             val edit = edits[index]
+
+            if (textView is TextClock && !isCustomElement(textView)) {
+                val format = textView.format12Hour
+                if (edit?.hideLeadingZero == true) {
+                    if (format != null && format.toString() == "hh:mm") {
+                        original12HourFormats[textView] = format
+                        textView.format12Hour = "h:mm"
+                    }
+                } else {
+                    original12HourFormats.remove(textView)?.let { saved ->
+                        if (format?.toString() != saved.toString()) textView.format12Hour = saved
+                    }
+                }
+            }
 
             textView.typeface = edit?.font
                 ?.let { resolveTypeface(fontContext, it, customFontFile) }
