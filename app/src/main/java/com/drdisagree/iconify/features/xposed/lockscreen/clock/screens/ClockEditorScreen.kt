@@ -330,9 +330,12 @@ fun ClockEditorScreen(
 
                                     awaitEachGesture {
                                         val down = awaitFirstDown()
-                                        val scale = previewScale(size.width.toFloat(), size.height.toFloat(), frame)
+                                        val width = size.width.toFloat()
+                                        val height = size.height.toFloat()
+                                        val scale = previewScale(width, height, frame)
+                                        val origin = previewOrigin(width, height, frame, scale)
                                         val viewDensity = frame.resources.displayMetrics.density
-                                        val hit = hitTest(frame, root, down.position / scale, viewDensity)
+                                        val hit = hitTest(frame, root, (down.position - origin) / scale, viewDensity)
 
                                         selected = hit
                                         if (hit == null) return@awaitEachGesture
@@ -382,6 +385,7 @@ fun ClockEditorScreen(
 
                                     val frame = container ?: return@drawWithContent
                                     val scale = previewScale(size.width, size.height, frame)
+                                    val origin = previewOrigin(size.width, size.height, frame, scale)
 
                                     val strokeWidth = 1.5.dp.toPx()
                                     val dashEffect = PathEffect.dashPathEffect(
@@ -389,7 +393,7 @@ fun ClockEditorScreen(
                                     )
 
                                     if (snappedToCenter) {
-                                        val centerX = frame.width / 2f * scale
+                                        val centerX = origin.x + frame.width / 2f * scale
                                         drawLine(
                                             color = outlineColor,
                                             start = Offset(centerX, 0f),
@@ -404,11 +408,11 @@ fun ClockEditorScreen(
 
                                     rotate(
                                         degrees = bounds.rotation,
-                                        pivot = Offset(bounds.pivotX * scale, bounds.pivotY * scale)
+                                        pivot = origin + Offset(bounds.pivotX * scale, bounds.pivotY * scale)
                                     ) {
                                         drawRoundRect(
                                             color = outlineColor,
-                                            topLeft = Offset(rect.left * scale, rect.top * scale),
+                                            topLeft = origin + Offset(rect.left * scale, rect.top * scale),
                                             size = Size(rect.width() * scale, rect.height() * scale),
                                             cornerRadius = CornerRadius(6.dp.toPx()),
                                             style = Stroke(width = strokeWidth, pathEffect = dashEffect)
@@ -502,6 +506,11 @@ fun ClockEditorScreen(
 private fun previewScale(width: Float, height: Float, frame: View): Float = max(
     width / frame.width.coerceAtLeast(1),
     height / frame.height.coerceAtLeast(1)
+)
+
+private fun previewOrigin(width: Float, height: Float, frame: View, scale: Float) = Offset(
+    (width - frame.width * scale) / 2f,
+    (height - frame.height * scale) / 2f
 )
 
 private fun decodeSample(bytes: ByteArray): Bitmap? = try {
