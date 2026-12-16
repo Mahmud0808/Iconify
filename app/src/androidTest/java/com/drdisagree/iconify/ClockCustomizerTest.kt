@@ -50,6 +50,18 @@ class ClockCustomizerTest {
         checkFormat(null, "hh:mm")
     }
 
+    @Test
+    fun leadingZeroIsRemovedFromEveryHourTokenOutsideQuotes() {
+        assertEquals("h", ClockCustomizer.withoutLeadingZero("hh"))
+        assertEquals("h:mm", ClockCustomizer.withoutLeadingZero("hh:mm"))
+        assertEquals("h • mm a", ClockCustomizer.withoutLeadingZero("hh • mm a"))
+        assertEquals("h : mm | MMM dd", ClockCustomizer.withoutLeadingZero("hh : mm | MMM dd"))
+        assertEquals("'hh' h", ClockCustomizer.withoutLeadingZero("'hh' hh"))
+        assertEquals(null, ClockCustomizer.withoutLeadingZero("h:mm a"))
+        assertEquals(null, ClockCustomizer.withoutLeadingZero("HH:mm"))
+        assertEquals(null, ClockCustomizer.withoutLeadingZero(null))
+    }
+
     private fun onMainThread(block: () -> Unit) {
         val task = FutureTask { block() }
         InstrumentationRegistry.getInstrumentation().runOnMainSync(task)
