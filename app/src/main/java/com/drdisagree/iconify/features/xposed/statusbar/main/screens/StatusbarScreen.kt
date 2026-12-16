@@ -3,6 +3,7 @@ package com.drdisagree.iconify.features.xposed.statusbar.main.screens
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.core.net.toUri
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.drdisagree.iconify.R
 import com.github.yohannestz.iconsax_compose.iconsax.Iconsax
@@ -15,6 +16,9 @@ import com.drdisagree.iconify.core.preferences.iconRes
 import com.drdisagree.iconify.core.preferences.preferenceScreen
 import com.drdisagree.iconify.core.preferences.stringRes
 import com.drdisagree.iconify.core.ui.components.others.PreviewComposable
+import com.drdisagree.iconify.core.ui.components.preferences.FilePickerType
+import com.drdisagree.iconify.core.utils.FileUtils.copyToXposedSharedPath
+import com.drdisagree.iconify.data.common.XposedConst.STATUSBAR_BACKGROUND_FILE
 import com.drdisagree.iconify.data.keys.XposedKey
 import com.drdisagree.iconify.features.common.viewmodels.SystemActionViewModel
 import kotlin.math.roundToInt
@@ -143,6 +147,19 @@ val xposedStatusbarPreferences = preferenceScreen {
             }
         )
 
+        filePicker(
+            key = XposedKey.STATUSBAR_BACKGROUND_FILE_URI,
+            title = stringRes(R.string.background_image_title),
+            pickerType = FilePickerType.Image,
+            saveFileUri = true,
+            onFileSelected = {
+                val path = it.newValue.takeIf { uri -> uri.isNotEmpty() }
+                    ?.toUri()
+                    ?.copyToXposedSharedPath(STATUSBAR_BACKGROUND_FILE.name)
+                it.prefController.setBoolean(XposedKey.STATUSBAR_BACKGROUND_COPIED, !path.isNullOrEmpty())
+            }
+        )
+
         switch(
             key = XposedKey.ONGOING_ACTION_CHIP,
             title = stringRes(R.string.ongoing_action_chip_title),
@@ -192,6 +209,8 @@ fun XposedStatusbarScreen(
             XposedKey.STATUSBAR_DRAWABLE_SIGNAL_ICON.name,
             XposedKey.NOTIFICATION_ICONS_LIMIT.name,
             XposedKey.DUAL_STATUSBAR.name,
+            XposedKey.STATUSBAR_BACKGROUND_FILE_URI.name,
+            XposedKey.STATUSBAR_BACKGROUND_COPIED.name,
             XposedKey.ONGOING_ACTION_CHIP.name,
             XposedKey.STATUSBAR_LINK_TO_CUSTOM_COLOR.name -> {
                 systemActionViewModel?.shouldRestartSystemUI()
