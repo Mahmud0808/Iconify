@@ -424,6 +424,8 @@ fun ClockEditorScreen(
                 isCustom = isCustom,
                 selectedIndex = selectedIndex?.takeIf { selectedView != null },
                 selectedType = selectedType,
+                canHideLeadingZero = !isCustom &&
+                        selectedView?.let(ClockCustomizer::canHideLeadingZero) == true,
                 edit = selectedIndex?.let { edits[it] },
                 element = selectedIndex?.let { elements.getOrNull(it) },
                 layoutSize = layoutSize,

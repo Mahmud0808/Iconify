@@ -25,11 +25,12 @@ data class ClockElementEdit(
     val y: Float = 0f,
     val size: Float = 0f,
     val color: String = "",
-    val rotation: Float = 0f
+    val rotation: Float = 0f,
+    val hideLeadingZero: Boolean = false
 ) {
     val isEmpty: Boolean
         get() = font.isEmpty() && x == 0f && y == 0f && size == 0f && color.isEmpty() &&
-                rotation == 0f
+                rotation == 0f && !hideLeadingZero
 }
 
 enum class ClockElementType { TIME, DATE, TEXT }
@@ -70,6 +71,7 @@ object ClockCustomizer {
     private val originalTypefaces = WeakHashMap<TextView, Typeface>()
     private val originalTextSizes = WeakHashMap<TextView, Float>()
     private val originalTextColors = WeakHashMap<TextView, ColorStateList>()
+    private val original12HourFormats = WeakHashMap<TextClock, CharSequence>()
     private val builtClocks = WeakHashMap<ViewGroup, List<CustomClockElement>>()
     private val fileTypefaces = HashMap<String, Pair<Long, Typeface>>()
 
@@ -99,7 +101,8 @@ object ClockCustomizer {
                     y = edit.optDouble("y", 0.0).toFloat(),
                     size = edit.optDouble("s", 0.0).toFloat().takeIf { it >= MIN_TEXT_SIZE } ?: 0f,
                     color = edit.optString("c"),
-                    rotation = edit.optDouble("r", 0.0).toFloat()
+                    rotation = edit.optDouble("r", 0.0).toFloat(),
+                    hideLeadingZero = edit.optBoolean("z", false)
                 )
             }
         }
@@ -121,6 +124,7 @@ object ClockCustomizer {
                         .put("s", edit.size.toDouble())
                         .put("c", edit.color)
                         .put("r", edit.rotation.toDouble())
+                        .put("z", edit.hideLeadingZero)
                 )
             }
             if (styleJson.length() > 0) root.put(style.toString(), styleJson)
@@ -250,6 +254,22 @@ object ClockCustomizer {
             }
             val edit = edits[index]
 
+            if (textView is TextClock && !isCustomElement(textView)) {
+                val format = textView.format12Hour
+                if (edit?.hideLeadingZero == true) {
+                    val source = original12HourFormats[textView] ?: format
+                    val target = withoutLeadingZero(source)
+                    if (source != null && target != null) {
+                        original12HourFormats.getOrPut(textView) { source }
+                        if (format?.toString() != target) textView.format12Hour = target
+                    }
+                } else {
+                    original12HourFormats.remove(textView)?.let { saved ->
+                        if (format?.toString() != saved.toString()) textView.format12Hour = saved
+                    }
+                }
+            }
+
             textView.typeface = edit?.font
                 ?.let { resolveTypeface(fontContext, it, customFontFile) }
                 ?: original
@@ -331,6 +351,42 @@ object ClockCustomizer {
         originalTextSizes[view] ?: view.textSize,
         view.resources.displayMetrics
     )
+
+    fun canHideLeadingZero(view: TextView): Boolean =
+        view is TextClock && !isCustomElement(view) &&
+                withoutLeadingZero(original12HourFormats[view] ?: view.format12Hour) != null
+
+    fun withoutLeadingZero(format: CharSequence?): String? {
+        if (format.isNullOrEmpty()) return null
+
+        val result = StringBuilder()
+        var quoted = false
+        var changed = false
+        var i = 0
+        while (i < format.length) {
+            val char = format[i]
+            if (char == '\'') {
+                quoted = !quoted
+                result.append(char)
+                i++
+            } else if (!quoted && char == 'h') {
+                var end = i
+                while (end < format.length && format[end] == 'h') end++
+                if (end - i > 1) {
+                    result.append('h')
+                    changed = true
+                } else {
+                    result.append(char)
+                }
+                i = end
+            } else {
+                result.append(char)
+                i++
+            }
+        }
+
+        return if (changed) result.toString() else null
+    }
 
     fun originalTextColor(view: TextView): Int =
         (originalTextColors[view] ?: view.textColors).defaultColor

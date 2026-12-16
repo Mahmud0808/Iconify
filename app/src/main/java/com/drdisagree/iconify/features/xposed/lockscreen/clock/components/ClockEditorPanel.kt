@@ -29,6 +29,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -43,6 +44,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Slider
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.toShape
@@ -64,6 +66,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
@@ -117,13 +120,14 @@ private data class FontOption(
     val isImported: Boolean = false
 )
 
-private enum class EditorRow { FONT, VALUE, SIZE, ROTATION, COLOR }
+private enum class EditorRow { FONT, VALUE, HIDE_LEADING_ZERO, SIZE, ROTATION, COLOR }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 fun LazyListScope.clockEditorItems(
     isCustom: Boolean,
     selectedIndex: Int?,
     selectedType: ClockElementType?,
+    canHideLeadingZero: Boolean,
     edit: ClockElementEdit?,
     element: CustomClockElement?,
     layoutSize: Float,
@@ -258,6 +262,7 @@ fun LazyListScope.clockEditorItems(
     val rows = buildList {
         add(EditorRow.FONT)
         if (isCustom) add(EditorRow.VALUE)
+        if (canHideLeadingZero) add(EditorRow.HIDE_LEADING_ZERO)
         add(EditorRow.SIZE)
         add(EditorRow.ROTATION)
         add(EditorRow.COLOR)
@@ -273,6 +278,23 @@ fun LazyListScope.clockEditorItems(
 
                 EditorRow.VALUE -> ValueCard(element!!, shape, modifier) { updated ->
                     onElementChanged(updated, true)
+                }
+
+                EditorRow.HIDE_LEADING_ZERO -> PreferenceContainer(
+                    shape = shape,
+                    isEnabled = true,
+                    modifier = modifier.toggleable(
+                        value = current.hideLeadingZero,
+                        role = Role.Switch,
+                        onValueChange = { onEditChanged(current.copy(hideLeadingZero = it), true) }
+                    )
+                ) {
+                    TitleSummaryBlock(
+                        stringRes(R.string.lsclock_hide_leading_zero),
+                        summary = null,
+                        isEnabled = true
+                    )
+                    Switch(checked = current.hideLeadingZero, onCheckedChange = null)
                 }
 
                 EditorRow.SIZE -> SliderCard(
