@@ -810,6 +810,7 @@
     <string name="lsclock_element_text">文字</string>
     <string name="lsclock_element_font">字型</string>
     <string name="lsclock_element_format">格式</string>
+    <string name="lsclock_hide_leading_zero">Hide leading zero in 12-hour mode</string>
     <string name="lsclock_element_color">顏色</string>
     <string name="lsclock_element_remove">移除</string>
     <string name="lsclock_add_element">新增元素</string>
