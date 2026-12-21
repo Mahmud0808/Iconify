@@ -7,6 +7,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.drdisagree.iconify.core.utils.clock.ClockCustomizer
 import com.drdisagree.iconify.core.utils.clock.ClockElementEdit
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.util.concurrent.FutureTask
@@ -48,6 +49,25 @@ class ClockCustomizerTest {
         checkFormat(enabled.copy(hideLeadingZero = false), "hh:mm")
         checkFormat(enabled, "h:mm")
         checkFormat(null, "hh:mm")
+    }
+
+    @Test
+    fun style61ShowsCondensedTimeBelowDateOnNarrowDisplays() = onMainThread {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val root = LayoutInflater.from(context).inflate(R.layout.preview_lockscreen_clock_61, null)
+        val (date, time) = ClockCustomizer.textViews(root).map { it as TextClock }
+
+        assertEquals("text1", date.tag)
+        assertEquals("accent1|nolineheight", time.tag)
+        assertEquals(context.getColor(android.R.color.system_accent1_100), time.currentTextColor)
+        assertEquals("hh:mm", time.format12Hour.toString())
+        assertEquals("HH:mm", time.format24Hour.toString())
+        assertTrue(time.textScaleX < 1f)
+
+        val availableWidth = 280 * context.resources.displayMetrics.density
+        for (sample in listOf("01:08", "11:11", "23:59")) {
+            assertTrue("$sample exceeds 280dp", time.paint.measureText(sample) <= availableWidth)
+        }
     }
 
     @Test
