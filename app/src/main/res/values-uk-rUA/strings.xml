@@ -810,6 +810,7 @@
     <string name="lsclock_element_text">Текст</string>
     <string name="lsclock_element_font">Шрифт</string>
     <string name="lsclock_element_format">Формат</string>
+    <string name="lsclock_hide_leading_zero">Hide leading zero in 12-hour mode</string>
     <string name="lsclock_element_color">Колір</string>
     <string name="lsclock_element_remove">Видалити</string>
     <string name="lsclock_add_element">Додати елемент</string>

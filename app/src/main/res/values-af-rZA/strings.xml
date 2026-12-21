@@ -812,6 +812,7 @@ ARDiANSA
     <string name="lsclock_element_text">Text</string>
     <string name="lsclock_element_font">Font</string>
     <string name="lsclock_element_format">Format</string>
+    <string name="lsclock_hide_leading_zero">Hide leading zero in 12-hour mode</string>
     <string name="lsclock_element_color">Color</string>
     <string name="lsclock_element_remove">Remove</string>
     <string name="lsclock_add_element">Add element</string>
