@@ -78,6 +78,10 @@ enum class XposedKey(override val default: Any?) : Key {
     STATUSBAR_LOGO_SIZE(18f),
     STATUSBAR_LOGO_TINT(false),
 
+    // Statusbar - Background
+    STATUSBAR_BACKGROUND_FILE_URI(""),
+    STATUSBAR_BACKGROUND_COPIED(false),
+
     // Statusbar - Dual Statusbar
     DUAL_STATUSBAR(false),
     DUAL_STATUSBAR_PORTRAIT_ONLY(false),
