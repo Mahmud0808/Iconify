@@ -95,6 +95,13 @@ This project exists thanks to the following contributors:
 		</tr>
 		<tr>
             <td align="center">
+                <a href="https://github.com/mvanhorn">
+                    <img src="https://avatars.githubusercontent.com/u/455140?v=4" width="100;" alt="mvanhorn"/>
+                    <br />
+                    <sub><b>Matt Van Horn</b></sub>
+                </a>
+            </td>
+            <td align="center">
                 <a href="https://github.com/kshitij-bhale">
                     <img src="https://avatars.githubusercontent.com/u/156404280?v=4" width="100;" alt="kshitij-bhale"/>
                     <br />
@@ -120,13 +127,6 @@ This project exists thanks to the following contributors:
                     <img src="https://avatars.githubusercontent.com/u/114502891?v=4" width="100;" alt="Ventiqu"/>
                     <br />
                     <sub><b>Ventiqu</b></sub>
-                </a>
-            </td>
-            <td align="center">
-                <a href="https://github.com/mvanhorn">
-                    <img src="https://avatars.githubusercontent.com/u/455140?v=4" width="100;" alt="mvanhorn"/>
-                    <br />
-                    <sub><b>Matt Van Horn</b></sub>
                 </a>
             </td>
             <td align="center">
