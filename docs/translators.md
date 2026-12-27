@@ -241,7 +241,7 @@ Thanks to the translators and proofreaders below:
         <sub><b>389 words</b></sub>
       </td>
       <td align="center" valign="top">
-        <a href="https://crowdin.com/profile/45EMC521"><img alt="logo" style="width: 32px" src="https://crowdin-static.cf-downloads.crowdin.com/avatar/12727161/medium/7d4a2ec3403a0572bfc66b22fd93974b.png" />
+        <a href="https://crowdin.com/profile/45EMC521"><img alt="logo" style="width: 32px" src="https://crowdin-static.cf-downloads.crowdin.com/avatar/12727161/medium/012f164398369335f31b9992d6a076f7.jpg" />
           <br />
           <sub><b>Yu-Hsuan Liao (45EMC521)</b></sub></a>
         <br />
