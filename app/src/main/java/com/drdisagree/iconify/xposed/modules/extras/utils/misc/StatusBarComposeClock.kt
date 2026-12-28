@@ -2,6 +2,7 @@ package com.drdisagree.iconify.xposed.modules.extras.utils.misc
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.graphics.Rect
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
@@ -10,6 +11,7 @@ import com.drdisagree.iconify.data.keys.XposedKey
 import com.drdisagree.iconify.xposed.core.compose.ComposeToolkit
 import com.drdisagree.iconify.xposed.core.hook.hookMethod
 import com.drdisagree.iconify.xposed.core.hook.hookMethodMatchPattern
+import com.drdisagree.iconify.xposed.core.hook.proceedWithArgs
 import com.drdisagree.iconify.xposed.core.reflect.findClass
 import com.drdisagree.iconify.xposed.core.reflect.getExtraFieldSilently
 import com.drdisagree.iconify.xposed.core.reflect.getFieldSilently
@@ -38,6 +40,9 @@ object StatusBarComposeClock {
     private val isClockMoved: Boolean
         get() = Xprefs.getString(XposedKey.STATUSBAR_CLOCK_POSITION) != "0"
 
+    private val isClockCentered: Boolean
+        get() = Xprefs.getString(XposedKey.STATUSBAR_CLOCK_POSITION) == "1"
+
     var canMoveClock = true
         private set
 
@@ -51,6 +56,8 @@ object StatusBarComposeClock {
     fun install() {
         if (installed) return
         installed = true
+
+        hookChipsMaxWidth()
 
         val clockComposableClass = findClass(CLOCK_KT_CLASS, suppressError = true) ?: return
         if (!ComposeViewHost.isAvailable) {
@@ -103,6 +110,39 @@ object StatusBarComposeClock {
             }
     }
 
+    private fun hookChipsMaxWidth() {
+        findClass(STATUS_BAR_ROOT_CLASS, suppressError = true)
+            .hookMethod("chipsMaxWidth")
+            .suppressError()
+            .intercept { chain ->
+                if (!isClockMoved || !canMoveClock) return@intercept chain.proceed()
+
+                chain.proceedWithArgs { args -> excludeClockFromStartSide(args) }
+            }
+    }
+
+    private fun excludeClockFromStartSide(args: Array<Any?>) {
+        val containerIndex = args.indexOfFirst { it is Rect }
+        val clockIndex = args.indexOfLast { it is Rect }
+        if (containerIndex == clockIndex) return
+
+        val container = Rect(args[containerIndex] as Rect)
+        val clock = args[clockIndex] as Rect
+        val isRtl = args.any { it == true }
+
+        if (isClockCentered && !clock.isEmpty) {
+            if (!isRtl && clock.left > container.centerX()) {
+                container.right = minOf(container.right, clock.left)
+            } else if (isRtl && clock.right < container.centerX()) {
+                container.left = maxOf(container.left, clock.right)
+            }
+        }
+
+        val edge = if (isRtl) container.right else container.left
+        args[containerIndex] = container
+        args[clockIndex] = Rect(edge, container.top, edge, container.bottom)
+    }
+
     private fun guardClockState(clock: View) {
         if (clock.getExtraFieldSilently(GUARD_FIELD) == true) return
         clock.setExtraField(GUARD_FIELD, true)
@@ -127,7 +167,7 @@ object StatusBarComposeClock {
                 parameterTypes.any { it.name.endsWith(CLOCK_VIEW_MODEL_SUFFIX) }
 
     private fun isCalledFromStatusBar(): Boolean =
-        Thread.currentThread().stackTrace.any { it.className.startsWith(STATUS_BAR_CLOCK_CALLER) }
+        Thread.currentThread().stackTrace.any { it.className.startsWith(STATUS_BAR_ROOT_CLASS) }
 
     private fun createHost(context: Context): View = FrameLayout(context).apply {
         layoutParams = ViewGroup.LayoutParams(
@@ -163,7 +203,7 @@ object StatusBarComposeClock {
         $$"$$SYSTEMUI_PACKAGE.statusbar.pipeline.shared.ui.viewmodel.HomeStatusBarViewModelImpl$isClockVisible$1"
     private const val CLOCK_METHOD_PATTERN = "Clock(-.+)?"
     private const val CLOCK_VIEW_MODEL_SUFFIX = ".ClockViewModel"
-    private const val STATUS_BAR_CLOCK_CALLER =
+    private const val STATUS_BAR_ROOT_CLASS =
         "$SYSTEMUI_PACKAGE.statusbar.pipeline.shared.ui.composable.StatusBarRootKt"
     private const val GROUP_KEY = 0x1C0B1C30
     private const val GUARD_FIELD = "iconifyComposeClockGuard"
