@@ -10,8 +10,10 @@ import android.view.ViewGroup
 import android.view.ViewGroup.MarginLayoutParams
 import android.widget.FrameLayout
 import android.widget.LinearLayout
+import android.widget.TextView
 import androidx.core.view.children
 import androidx.core.view.doOnAttach
+import androidx.core.view.doOnNextLayout
 import androidx.core.view.isVisible
 import com.drdisagree.iconify.data.common.Const.FRAMEWORK_PACKAGE
 import com.drdisagree.iconify.data.common.Const.SYSTEMUI_PACKAGE
@@ -73,6 +75,7 @@ class DualStatusbar(context: Context) : ModPack(context) {
     private var endSideContent: ViewGroup? = null
     private var startSideExceptHeadsUp: ViewGroup? = null
     private var clockPlacementPending = false
+    private var notificationRowCollapsed = false
     private var mPhoneStatusBarViewObj: Any? = null
     private var mScrimControllerObj: Any? = null
     private var clockPosition = 0
@@ -330,7 +333,7 @@ class DualStatusbar(context: Context) : ModPack(context) {
                     )
                 )
                 observeBatteryChanges(phoneStatusBarView)
-                mirrorStockContainers(phoneStatusBarView)
+                observeStockContainers(phoneStatusBarView)
 
                 updateRowsIfNeeded()
                 handleClockPosition()
@@ -380,6 +383,7 @@ class DualStatusbar(context: Context) : ModPack(context) {
         val startSideRequiresSingleLine = singleRowStartSide || requiresSingleLine
         val endSideRequiresSingleLine = singleRowEndSide || requiresSingleLine
 
+        notificationRowCollapsed = false
         if (startSideRequiresSingleLine) {
             newStartSideContainer?.apply {
                 orientation = LinearLayout.HORIZONTAL
@@ -647,20 +651,60 @@ class DualStatusbar(context: Context) : ModPack(context) {
         endSideContent?.addOnLayoutChangeListener(listener)
     }
 
-    private fun mirrorStockContainers(statusBarView: View) {
-        if (!SceneContainer.isEnabled) return
+    private fun observeStockContainers(statusBarView: View) {
         if (statusBarView.getExtraFieldSilently(MIRROR_LISTENER_FIELD) == true) return
         statusBarView.setExtraField(MIRROR_LISTENER_FIELD, true)
 
         statusBarView.viewTreeObserver.addOnPreDrawListener {
-            ensureClockPlaced(statusBarView)
-            startTopSideContainer.mirror(startSideExceptHeadsUp, stockStartSideContainer)
-            endTopSideContainer.mirror(
-                composeIconsView ?: systemIconsView,
-                stockEndSideContainer
-            )
+            if (SceneContainer.isEnabled) {
+                ensureClockPlaced(statusBarView)
+                startTopSideContainer.mirror(startSideExceptHeadsUp, stockStartSideContainer)
+                endTopSideContainer.mirror(
+                    composeIconsView ?: systemIconsView,
+                    stockEndSideContainer
+                )
+            }
+            updateNotificationRow()
             true
         }
+    }
+
+    private fun updateNotificationRow() {
+        val clockRow = startTopSideContainer ?: return
+        val notificationRow = startBottomSideContainer ?: return
+        val requiresSingleLine =
+            singleRowStartSide || (portraitOnlyEnabled && mContext.isLandscape)
+        val canCollapse = dualStatusbarEnabled && clockPosition == 0 && !requiresSingleLine
+        val collapse = canCollapse && stockStartSideContainer?.hasVisibleContent() == false
+        if (collapse == notificationRowCollapsed) return
+
+        val isClockShown = clockRow.isFullyShown && mClockView?.isFullyShown == true
+        if (collapse && !isClockShown) return
+
+        if (canCollapse && isClockShown) {
+            val oldCenter = clockRow.top + clockRow.height / 2f + clockRow.translationY
+            clockRow.doOnNextLayout {
+                it.translationY = oldCenter - (it.top + it.height / 2f)
+                it.animate().translationY(0f).setDuration(ROW_ANIMATION_DURATION)
+            }
+        }
+
+        val params = notificationRow.layoutParams as? LinearLayout.LayoutParams ?: return
+        params.weight = if (collapse) 0f else 1f
+        notificationRow.layoutParams = params
+        notificationRowCollapsed = collapse
+    }
+
+    private val View.isFullyShown: Boolean
+        get() = isVisible && alpha == 1f
+
+    private fun View.hasVisibleContent(): Boolean = when {
+        !isVisible -> false
+        this is ViewGroup && javaClass.simpleName != "ComposeView" ->
+            children.any { it.hasVisibleContent() }
+
+        this is TextView -> !text.isNullOrEmpty()
+        else -> true
     }
 
     private fun View?.mirror(source: View?, sourceRoot: View?) {
@@ -755,6 +799,7 @@ class DualStatusbar(context: Context) : ModPack(context) {
     companion object {
         private const val MIRROR_LISTENER_FIELD = "iconifyDsbMirrorListener"
         private const val COMPOSE_BATTERY_GAP = 6
+        private const val ROW_ANIMATION_DURATION = 200L
         var isKeyguardShown = true
     }
 }
