@@ -32,6 +32,7 @@ import com.drdisagree.iconify.xposed.core.resources.ResourceHookManager
 import com.drdisagree.iconify.xposed.modules.extras.callbacks.KeyguardShowingCallback
 import com.drdisagree.iconify.xposed.modules.extras.utils.misc.DisplayUtils.isLandscape
 import com.drdisagree.iconify.xposed.modules.extras.utils.misc.StatusBarComposeBattery
+import com.drdisagree.iconify.xposed.modules.extras.utils.misc.StatusBarComposeClock
 import com.drdisagree.iconify.xposed.modules.extras.utils.misc.ViewHelper.reAddView
 import com.drdisagree.iconify.xposed.modules.extras.utils.misc.ViewHelper.removeViewFromParent
 import com.drdisagree.iconify.xposed.modules.extras.utils.misc.ViewHelper.toPx
@@ -683,14 +684,13 @@ class DualStatusbar(context: Context) : ModPack(context) {
     private fun ensureClockPlaced(statusBarView: View) {
         if (!dualStatusbarEnabled || clockPlacementPending) return
 
-        val composeClock = startSideExceptHeadsUp?.children?.firstOrNull {
-            it.javaClass.simpleName == "ComposeView"
-        }
-        val target = composeClock ?: if (mClockView?.isAttachedToWindow == true) {
-            return
-        } else {
-            statusBarView.findClockView() ?: return
-        }
+        val target = statusBarView.findMovedClock()
+            ?: startComposeView
+            ?: if (mClockView?.isAttachedToWindow == true) {
+                return
+            } else {
+                statusBarView.findStockClock() ?: return
+            }
         if (target === mClockView && target.parent !== startSideExceptHeadsUp) return
 
         clockPlacementPending = true
@@ -701,15 +701,20 @@ class DualStatusbar(context: Context) : ModPack(context) {
         }
     }
 
-    private fun View.findClockView(): View? {
-        startSideExceptHeadsUp?.children?.firstOrNull {
-            it.javaClass.simpleName == "ComposeView"
-        }?.let { return it }
+    private fun View.findClockView(): View? =
+        findMovedClock() ?: startComposeView ?: findStockClock()
 
-        return findViewById(
-            mContext.resources.getIdentifier("clock", "id", mContext.packageName)
-        )
-    }
+    private fun View.findStockClock(): View? = findViewById(
+        mContext.resources.getIdentifier("clock", "id", mContext.packageName)
+    )
+
+    private fun View.findMovedClock(): View? =
+        if (clockPosition != 0 && StatusBarComposeClock.canMoveClock) findStockClock() else null
+
+    private val startComposeView: View?
+        get() = startSideExceptHeadsUp?.children?.firstOrNull {
+            it.javaClass.simpleName == "ComposeView"
+        }
 
     private fun View.findBatteryView(): View? {
         val systemIconsView = findViewById<ViewGroup?>(

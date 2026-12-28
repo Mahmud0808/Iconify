@@ -36,8 +36,10 @@ object StatusBarComposeClock {
                 isClockMoved
 
     private val isClockMoved: Boolean
-        get() = !Xprefs.getBoolean(XposedKey.DUAL_STATUSBAR) &&
-                Xprefs.getString(XposedKey.STATUSBAR_CLOCK_POSITION) != "0"
+        get() = Xprefs.getString(XposedKey.STATUSBAR_CLOCK_POSITION) != "0"
+
+    var canMoveClock = true
+        private set
 
     private val isHostActive: Boolean
         get() = hostRef?.get()?.isAttachedToWindow == true
@@ -49,9 +51,12 @@ object StatusBarComposeClock {
     fun install() {
         if (installed) return
         installed = true
-        if (!ComposeViewHost.isAvailable) return
 
         val clockComposableClass = findClass(CLOCK_KT_CLASS, suppressError = true) ?: return
+        if (!ComposeViewHost.isAvailable) {
+            canMoveClock = false
+            return
+        }
 
         findClass("$SYSTEMUI_PACKAGE.statusbar.phone.PhoneStatusBarView")
             .hookMethod("onFinishInflate")
