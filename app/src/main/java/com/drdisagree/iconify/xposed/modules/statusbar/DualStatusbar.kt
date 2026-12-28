@@ -31,6 +31,7 @@ import com.drdisagree.iconify.xposed.core.reflect.setExtraField
 import com.drdisagree.iconify.xposed.core.resources.ResourceHookManager
 import com.drdisagree.iconify.xposed.modules.extras.callbacks.KeyguardShowingCallback
 import com.drdisagree.iconify.xposed.modules.extras.utils.misc.DisplayUtils.isLandscape
+import com.drdisagree.iconify.xposed.modules.extras.utils.misc.StatusBarComposeBattery
 import com.drdisagree.iconify.xposed.modules.extras.utils.misc.ViewHelper.reAddView
 import com.drdisagree.iconify.xposed.modules.extras.utils.misc.ViewHelper.removeViewFromParent
 import com.drdisagree.iconify.xposed.modules.extras.utils.misc.ViewHelper.toPx
@@ -68,6 +69,7 @@ class DualStatusbar(context: Context) : ModPack(context) {
     private var stockStartSideContainer: View? = null
     private var stockEndSideContainer: View? = null
     private var systemIconsView: ViewGroup? = null
+    private var endSideContent: ViewGroup? = null
     private var startSideExceptHeadsUp: ViewGroup? = null
     private var clockPlacementPending = false
     private var mPhoneStatusBarViewObj: Any? = null
@@ -123,6 +125,14 @@ class DualStatusbar(context: Context) : ModPack(context) {
             XposedKey.DUAL_STATUSBAR_HEIGHT.name -> updateWindowHeight()
 
             XposedKey.STATUSBAR_CLOCK_POSITION.name -> handleClockPosition()
+
+            in setOf(
+                XposedKey.CUSTOM_BATTERY_STYLE.name,
+                XposedKey.HIDE_DEFAULT_BATTERY_VIEW.name
+            ) -> {
+                StatusBarComposeBattery.setVisible(isStockBatteryShown)
+                (mPhoneStatusBarViewObj as? View)?.let { it.post { placeBatteryView(it) } }
+            }
         }
     }
 
@@ -156,6 +166,13 @@ class DualStatusbar(context: Context) : ModPack(context) {
                 }
             }
 
+        StatusBarComposeBattery.install(
+            isSeparated = { dualStatusbarEnabled && composeIconsView != null },
+            onBatteryAvailable = {
+                (mPhoneStatusBarViewObj as? View)?.let { placeBatteryView(it) }
+            }
+        )
+
         phoneStatusBarViewClass
             .hookConstructor()
             .runAfter { chain, _ -> mPhoneStatusBarViewObj = chain.thisObject }
@@ -175,6 +192,7 @@ class DualStatusbar(context: Context) : ModPack(context) {
                             && phoneStatusBarView.findViewWithTag<View?>("dual_statusbar_end_side") != null)
 
                 if (!dsbSetupDone) {
+                    StatusBarComposeBattery.releaseView()
                     statusbarContents = phoneStatusBarView.findViewById(
                         mContext.resources.getIdentifier(
                             "status_bar_contents",
@@ -299,6 +317,13 @@ class DualStatusbar(context: Context) : ModPack(context) {
                 startSideExceptHeadsUp = phoneStatusBarView.findViewById(
                     mContext.resources.getIdentifier(
                         "status_bar_start_side_except_heads_up",
+                        "id",
+                        mContext.packageName
+                    )
+                )
+                endSideContent = phoneStatusBarView.findViewById(
+                    mContext.resources.getIdentifier(
+                        "status_bar_end_side_content",
                         "id",
                         mContext.packageName
                     )
@@ -445,6 +470,7 @@ class DualStatusbar(context: Context) : ModPack(context) {
         }
 
         setStatusbarRowMargin()
+        updateBatteryGap()
     }
 
     private fun setStatusbarPadding() {
@@ -585,7 +611,22 @@ class DualStatusbar(context: Context) : ModPack(context) {
         if (battery != null && battery.parent !== endTopSideContainer) {
             batteryIconView = battery
             endTopSideContainer?.reAddView(battery, 0)
+            updateBatteryGap()
         }
+    }
+
+    private fun updateBatteryGap() {
+        if (composeIconsView == null) return
+
+        val battery = batteryIconView ?: return
+        val params = battery.layoutParams as? MarginLayoutParams ?: return
+        val requiresSingleLine =
+            singleRowEndSide || (portraitOnlyEnabled && mContext.isLandscape)
+        val gap = if (requiresSingleLine) mContext.toPx(COMPOSE_BATTERY_GAP) else 0
+        if (params.marginStart == gap) return
+
+        params.marginStart = gap
+        battery.layoutParams = params
     }
 
     private fun observeBatteryChanges(statusBarView: ViewGroup) {
@@ -595,12 +636,14 @@ class DualStatusbar(context: Context) : ModPack(context) {
         if (systemIcons === systemIconsView) return
         systemIconsView = systemIcons
 
-        systemIcons.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
-            val battery = statusBarView.findBatteryView() ?: return@addOnLayoutChangeListener
+        val listener = View.OnLayoutChangeListener { view, _, _, _, _, _, _, _, _ ->
+            val battery = statusBarView.findBatteryView() ?: return@OnLayoutChangeListener
             if (battery.parent !== endTopSideContainer) {
-                systemIcons.post { placeBatteryView(statusBarView) }
+                view.post { placeBatteryView(statusBarView) }
             }
         }
+        systemIcons.addOnLayoutChangeListener(listener)
+        endSideContent?.addOnLayoutChangeListener(listener)
     }
 
     private fun mirrorStockContainers(statusBarView: View) {
@@ -611,7 +654,10 @@ class DualStatusbar(context: Context) : ModPack(context) {
         statusBarView.viewTreeObserver.addOnPreDrawListener {
             ensureClockPlaced(statusBarView)
             startTopSideContainer.mirror(startSideExceptHeadsUp, stockStartSideContainer)
-            endTopSideContainer.mirror(systemIconsView, stockEndSideContainer)
+            endTopSideContainer.mirror(
+                composeIconsView ?: systemIconsView,
+                stockEndSideContainer
+            )
             true
         }
     }
@@ -675,8 +721,10 @@ class DualStatusbar(context: Context) : ModPack(context) {
         ) ?: return null
 
         if (customBatteryEnabled) {
-            return systemIconsView.findViewWithTag(ICONIFY_SB_BATTERY_ICON_TAG)
+            return findViewWithTag(ICONIFY_SB_BATTERY_ICON_TAG)
         } else if (!hideDefaultBattery) {
+            if (composeIconsView != null) return StatusBarComposeBattery.getView(context)
+
             for (i in systemIconsView.childCount - 1 downTo 0) {
                 val child = systemIconsView.getChildAt(i)
                 if (child.javaClass.simpleName == "ComposeView") {
@@ -688,11 +736,20 @@ class DualStatusbar(context: Context) : ModPack(context) {
         return null
     }
 
+    private val isStockBatteryShown: Boolean
+        get() = !customBatteryEnabled && !hideDefaultBattery
+
+    private val composeIconsView: View?
+        get() = endSideContent?.children?.lastOrNull {
+            it.javaClass.simpleName == "ComposeView"
+        }
+
     private val isDsbResourceEnabled: Boolean
         get() = dualStatusbarEnabled && (!portraitOnlyEnabled || !mContext.isLandscape)
 
     companion object {
         private const val MIRROR_LISTENER_FIELD = "iconifyDsbMirrorListener"
+        private const val COMPOSE_BATTERY_GAP = 6
         var isKeyguardShown = true
     }
 }
