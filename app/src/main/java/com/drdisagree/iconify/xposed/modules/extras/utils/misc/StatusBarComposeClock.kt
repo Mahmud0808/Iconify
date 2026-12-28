@@ -12,6 +12,7 @@ import com.drdisagree.iconify.xposed.core.hook.hookMethod
 import com.drdisagree.iconify.xposed.core.hook.hookMethodMatchPattern
 import com.drdisagree.iconify.xposed.core.reflect.findClass
 import com.drdisagree.iconify.xposed.core.reflect.getExtraFieldSilently
+import com.drdisagree.iconify.xposed.core.reflect.getFieldSilently
 import com.drdisagree.iconify.xposed.core.reflect.setExtraField
 import com.drdisagree.iconify.xposed.modules.extras.utils.misc.ViewHelper.reAddView
 import com.drdisagree.iconify.xposed.utils.XPrefs.Xprefs
@@ -23,6 +24,9 @@ object StatusBarComposeClock {
     private var installed = false
     private var clockRef: WeakReference<View>? = null
     private var hostRef: WeakReference<FrameLayout>? = null
+
+    @Volatile
+    private var stockVisibility = View.VISIBLE
 
     private val isNeeded: Boolean
         get() = Xprefs.getBoolean(XposedKey.STATUSBAR_CLOCK_CHIP) ||
@@ -37,6 +41,9 @@ object StatusBarComposeClock {
 
     private val isHostActive: Boolean
         get() = hostRef?.get()?.isAttachedToWindow == true
+
+    private val activeVisibility: Int
+        get() = if (isClockMoved) stockVisibility else View.VISIBLE
 
     @SuppressLint("DiscouragedApi")
     fun install() {
@@ -55,6 +62,18 @@ object StatusBarComposeClock {
                     clockRef = WeakReference(clock)
                     guardClockState(clock)
                 }
+            }
+
+        findClass(CLOCK_VISIBILITY_CLASS, suppressError = true)
+            .hookMethod("invoke")
+            .suppressError()
+            .runAfter { _, result ->
+                val visibility = result.getFieldSilently("visibility") as? Int
+                    ?: return@runAfter
+                if (visibility == stockVisibility) return@runAfter
+
+                stockVisibility = visibility
+                clockRef?.get()?.let { clock -> clock.post { applyClockState(clock) } }
             }
 
         clockComposableClass
@@ -83,15 +102,18 @@ object StatusBarComposeClock {
         if (clock.getExtraFieldSilently(GUARD_FIELD) == true) return
         clock.setExtraField(GUARD_FIELD, true)
 
-        ComposeViewHost.runBeforeEachDraw(clock) {
-            if (!isNeeded) return@runBeforeEachDraw
+        ComposeViewHost.runBeforeEachDraw(clock) { applyClockState(clock) }
+    }
 
-            if (isHostActive) {
-                if (clock.visibility != View.VISIBLE) clock.visibility = View.VISIBLE
-                if (clock.alpha != 1f) clock.alpha = 1f
-            } else if (clock.visibility != View.GONE) {
-                clock.visibility = View.GONE
-            }
+    private fun applyClockState(clock: View) {
+        if (!isNeeded) return
+
+        if (isHostActive) {
+            val visibility = activeVisibility
+            if (clock.visibility != visibility) clock.visibility = visibility
+            if (clock.alpha != 1f) clock.alpha = 1f
+        } else if (clock.visibility != View.GONE) {
+            clock.visibility = View.GONE
         }
     }
 
@@ -120,8 +142,7 @@ object StatusBarComposeClock {
                     val clock = clockRef?.get() ?: return@post
 
                     if (!isClockMoved) host.reAddView(clock)
-                    clock.visibility = View.VISIBLE
-                    clock.alpha = 1f
+                    applyClockState(clock)
                     guardClockState(clock)
                 }
             }
@@ -133,6 +154,8 @@ object StatusBarComposeClock {
     }
 
     private const val CLOCK_KT_CLASS = "$SYSTEMUI_PACKAGE.clock.ui.composable.ClockKt"
+    private const val CLOCK_VISIBILITY_CLASS =
+        $$"$$SYSTEMUI_PACKAGE.statusbar.pipeline.shared.ui.viewmodel.HomeStatusBarViewModelImpl$isClockVisible$1"
     private const val CLOCK_METHOD_PATTERN = "Clock(-.+)?"
     private const val CLOCK_VIEW_MODEL_SUFFIX = ".ClockViewModel"
     private const val STATUS_BAR_CLOCK_CALLER =
