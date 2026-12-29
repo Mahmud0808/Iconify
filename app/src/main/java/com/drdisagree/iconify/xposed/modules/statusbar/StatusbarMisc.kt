@@ -76,7 +76,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.lang.reflect.Method
 import java.lang.reflect.Modifier
-import kotlin.math.roundToInt
+import kotlin.math.ceil
+import kotlin.math.sqrt
 
 @SuppressLint("DiscouragedApi")
 class StatusbarMisc(context: Context) : ModPack(context) {
@@ -490,13 +491,16 @@ class StatusbarMisc(context: Context) : ModPack(context) {
         val contents = bar.findViewById<View>(id) ?: return
         BootCallback.registerBootListener {
             contents.doOnLayout { target ->
-                val width = target.width
-                val height = target.height
-                if (!target.isAttachedToWindow || width <= 0 || height <= 0) return@doOnLayout
+                if (!target.isAttachedToWindow || target.width <= 0 || target.height <= 0) {
+                    return@doOnLayout
+                }
+
+                val displayMetrics = target.resources.displayMetrics
+                val requiredWidth = maxOf(displayMetrics.widthPixels, displayMetrics.heightPixels)
 
                 CoroutineScope(Dispatchers.Main).launch {
                     val bitmap = withContext(Dispatchers.IO) {
-                        decodeStatusbarBackground(width, height)
+                        decodeStatusbarBackground(requiredWidth)
                     } ?: return@launch
                     if (target.isAttachedToWindow) {
                         target.background = StatusbarBackgroundDrawable(bitmap)
@@ -506,19 +510,20 @@ class StatusbarMisc(context: Context) : ModPack(context) {
         }
     }
 
-    private fun decodeStatusbarBackground(width: Int, height: Int): Bitmap? = runCatching {
+    private fun decodeStatusbarBackground(requiredWidth: Int): Bitmap? = runCatching {
         val file = STATUSBAR_BACKGROUND_FILE
         if (!file.canRead()) return null
         ImageDecoder.decodeBitmap(ImageDecoder.createSource(file)) { decoder, info, _ ->
             decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
             val size = info.size
-            val scale = maxOf(width.toFloat() / size.width, height.toFloat() / size.height)
-            // Bound even the cropped-away portion of tall photos and panoramas.
-            val limited = minOf(scale, 1f, 2048f / maxOf(size.width, size.height))
-            decoder.setTargetSize(
-                (size.width * limited).roundToInt().coerceAtLeast(1),
-                (size.height * limited).roundToInt().coerceAtLeast(1)
-            )
+            val pixels = size.width.toDouble() * size.height
+            val sampleSize = ceil(sqrt(pixels / MAX_DECODED_PIXELS)).toInt().coerceAtLeast(1)
+            val width = minOf(size.width / sampleSize, requiredWidth).coerceAtLeast(1)
+            val height = (size.height.toLong() * width / size.width).toInt().coerceAtLeast(1)
+            val visibleHeight = minOf(height, width)
+            val top = (height - visibleHeight) / 2
+            decoder.setTargetSize(width, height)
+            decoder.crop = Rect(0, top, width, top + visibleHeight)
         }
     }.getOrNull()
 
@@ -742,6 +747,7 @@ class StatusbarMisc(context: Context) : ModPack(context) {
 
     companion object {
 
+        private const val MAX_DECODED_PIXELS = 4096 * 4096
         private const val CLOCK_POSITION_GUARD_FIELD = "iconifyClockPositionGuard"
         private const val SYSTEM_STATUS_ICONS_KT_CLASS =
             "$SYSTEMUI_PACKAGE.statusbar.systemstatusicons.ui.compose.SystemStatusIconsKt"
