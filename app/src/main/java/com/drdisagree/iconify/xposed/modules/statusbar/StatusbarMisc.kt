@@ -424,7 +424,16 @@ class StatusbarMisc(context: Context) : ModPack(context) {
                     }
                 }
 
-                if (clock.parent !== expectedParent) {
+                // Right-aligned clock relies on being the last child of
+                // status_bar_contents. SystemUI can re-insert the system
+                // icons after it (e.g. on the lockscreen) without changing
+                // the clock's parent, so also verify the child order.
+                val expectedGroup = expectedParent as? ViewGroup
+                val clockMisplaced = clock.parent !== expectedParent ||
+                    (clockPosition == 2 && expectedGroup != null &&
+                        expectedGroup.indexOfChild(clock) != expectedGroup.childCount - 1)
+
+                if (clockMisplaced) {
                     movePending = true
                     expectedParent = null
                     post {
