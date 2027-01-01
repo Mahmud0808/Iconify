@@ -3,6 +3,7 @@ package com.drdisagree.iconify.data.common
 import android.os.Environment
 import com.drdisagree.iconify.app.Iconify.Companion.appContext
 import com.drdisagree.iconify.core.utils.FileUtils
+import com.drdisagree.iconify.core.utils.RootUtils
 
 object Resources {
 
@@ -59,7 +60,8 @@ object Resources {
         get() = "$TEMP_OVERLAY_DIR/signed"
 
     const val MODULE_DIR = "/data/adb/modules/Iconify"
-    const val SYSTEM_OVERLAY_DIR = "/system/product/overlay"
+    val SYSTEM_OVERLAY_DIR: String
+        get() = OverlayPathResolver.runtimeDirectory(RootUtils::fileExists)
     const val OVERLAY_DIR = "$MODULE_DIR/system/product/overlay"
 
     // File resources

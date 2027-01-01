@@ -7,6 +7,8 @@ import android.graphics.drawable.Drawable
 import android.util.Log
 import androidx.core.content.ContextCompat
 import com.drdisagree.iconify.app.Iconify.Companion.appContext
+import com.drdisagree.iconify.core.utils.RootUtils
+import com.drdisagree.iconify.data.common.OverlayPathResolver
 import com.drdisagree.iconify.data.common.Resources.OVERLAY_DIR
 import com.topjohnwu.superuser.Shell
 import java.util.Objects
@@ -133,9 +135,7 @@ object OverlayUtils {
     }
 
     fun overlayExists(): Boolean {
-        return Shell.cmd(
-            "[ -f /system/product/overlay/IconifyComponentAMGC.apk ] && echo \"found\" || echo \"not found\""
-        ).exec().takeIf { it.out.isNotEmpty() }?.out[0] == "found"
+        return OverlayPathResolver.installedDirectory(RootUtils::fileExists) != null
     }
 
     fun matchOverlayAgainstAssets(): Boolean {

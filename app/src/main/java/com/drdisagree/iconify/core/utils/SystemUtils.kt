@@ -128,7 +128,7 @@ object SystemUtils {
         if (RootUtils.moduleExists("magisk_overlayfs")) {
             Shell.cmd("-mm -c magic_remount_rw").exec()
         } else if (RootUtils.moduleExists("overlayfs")) {
-            Shell.cmd("/data/overlayfs/tmp/overlayrw -rw /system/product/overlay").exec()
+            Shell.cmd("/data/overlayfs/tmp/overlayrw -rw ${Resources.SYSTEM_OVERLAY_DIR}").exec()
         }
     }
 
@@ -138,7 +138,7 @@ object SystemUtils {
         if (RootUtils.moduleExists("magisk_overlayfs")) {
             Shell.cmd("-mm -c magic_remount_ro").exec()
         } else if (RootUtils.moduleExists("overlayfs")) {
-            Shell.cmd("/data/overlayfs/tmp/overlayrw -ro /system/product/overlay").exec()
+            Shell.cmd("/data/overlayfs/tmp/overlayrw -ro ${Resources.SYSTEM_OVERLAY_DIR}").exec()
         }
     }
 
