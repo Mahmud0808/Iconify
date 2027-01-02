@@ -13,6 +13,7 @@ import androidx.lifecycle.viewModelScope
 import com.drdisagree.iconify.R
 import com.drdisagree.iconify.core.utils.SystemUtils
 import com.drdisagree.iconify.core.utils.overlay.FabricatedUtils
+import com.drdisagree.iconify.core.utils.overlay.OverlayUtils.systemOverlayDir
 import com.drdisagree.iconify.core.utils.overlay.compilers.DynamicCompiler
 import com.drdisagree.iconify.core.utils.overlay.compilers.OnDemandCompiler
 import com.drdisagree.iconify.core.utils.overlay.managers.RoundnessManager
@@ -25,7 +26,6 @@ import com.drdisagree.iconify.data.common.Dynamic.DATA_DIR
 import com.drdisagree.iconify.data.common.Resources.BACKUP_DIR
 import com.drdisagree.iconify.data.common.Resources.MODULE_DIR
 import com.drdisagree.iconify.data.common.Resources.RESOURCE_DATABASE_NAME
-import com.drdisagree.iconify.data.common.Resources.SYSTEM_OVERLAY_DIR
 import com.drdisagree.iconify.data.common.XposedConst.XPOSED_RESOURCE_FOLDER_NAME
 import com.drdisagree.iconify.data.config.RPrefs
 import com.drdisagree.iconify.data.database.ResourceDatabase
@@ -420,14 +420,15 @@ class ImportExportViewModel @Inject constructor(
             }
 
             // Install APKs, deploy to system overlay, restart SystemUI — all in one shot
+            val overlayDir = systemOverlayDir
             commands += listOf(
                 """find $BACKUP_DIR -name "IconifyComponent*.apk" -exec cp {} $DATA_DIR \; """,
                 """find $DATA_DIR -name "IconifyComponent*.apk" -exec chmod 644 {} \; """,
                 $$"""for file in $$DATA_DIR/IconifyComponent*.apk; do pm install -r "$file"; done""",
                 $$"""for file in $$DATA_DIR/IconifyComponent*.apk; do rm -f "$file"; done""",
                 "mount -o remount,rw /",
-                """find $DATA_DIR -name "IconifyComponent*.apk" -exec cp {} $SYSTEM_OVERLAY_DIR \; """,
-                """find $SYSTEM_OVERLAY_DIR -name "IconifyComponent*.apk" -exec chmod 644 {} \; """,
+                """find $DATA_DIR -name "IconifyComponent*.apk" -exec cp {} $overlayDir \; """,
+                """find $overlayDir -name "IconifyComponent*.apk" -exec chmod 644 {} \; """,
                 "mount -o remount,ro /",
                 "rm -rf $BACKUP_DIR",
                 "sleep 3",

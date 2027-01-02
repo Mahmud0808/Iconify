@@ -13,6 +13,7 @@ import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import com.drdisagree.iconify.BuildConfig
 import com.drdisagree.iconify.app.Iconify.Companion.appContext
+import com.drdisagree.iconify.core.utils.overlay.OverlayUtils.systemOverlayDir
 import com.drdisagree.iconify.data.common.Const
 import com.drdisagree.iconify.data.common.Resources
 import com.drdisagree.iconify.data.config.RPrefs
@@ -128,7 +129,7 @@ object SystemUtils {
         if (RootUtils.moduleExists("magisk_overlayfs")) {
             Shell.cmd("-mm -c magic_remount_rw").exec()
         } else if (RootUtils.moduleExists("overlayfs")) {
-            Shell.cmd("/data/overlayfs/tmp/overlayrw -rw /system/product/overlay").exec()
+            Shell.cmd("/data/overlayfs/tmp/overlayrw -rw $systemOverlayDir").exec()
         }
     }
 
@@ -138,7 +139,7 @@ object SystemUtils {
         if (RootUtils.moduleExists("magisk_overlayfs")) {
             Shell.cmd("-mm -c magic_remount_ro").exec()
         } else if (RootUtils.moduleExists("overlayfs")) {
-            Shell.cmd("/data/overlayfs/tmp/overlayrw -ro /system/product/overlay").exec()
+            Shell.cmd("/data/overlayfs/tmp/overlayrw -ro $systemOverlayDir").exec()
         }
     }
 

@@ -60,6 +60,7 @@ object Resources {
 
     const val MODULE_DIR = "/data/adb/modules/Iconify"
     const val SYSTEM_OVERLAY_DIR = "/system/product/overlay"
+    const val PRODUCT_OVERLAY_DIR = "/product/overlay"
     const val OVERLAY_DIR = "$MODULE_DIR/system/product/overlay"
 
     // File resources

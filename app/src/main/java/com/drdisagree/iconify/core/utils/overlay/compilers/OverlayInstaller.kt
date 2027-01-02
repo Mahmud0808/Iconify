@@ -9,11 +9,11 @@ import com.drdisagree.iconify.core.utils.SystemUtils.mountRO
 import com.drdisagree.iconify.core.utils.SystemUtils.mountRW
 import com.drdisagree.iconify.core.utils.overlay.OverlayUtils.disableOverlays
 import com.drdisagree.iconify.core.utils.overlay.OverlayUtils.enableOverlays
+import com.drdisagree.iconify.core.utils.overlay.OverlayUtils.systemOverlayDir
 import com.drdisagree.iconify.data.common.Dynamic.DATA_DIR
 import com.drdisagree.iconify.data.common.Resources.BACKUP_DIR
 import com.drdisagree.iconify.data.common.Resources.OVERLAY_DIR
 import com.drdisagree.iconify.data.common.Resources.SIGNED_DIR
-import com.drdisagree.iconify.data.common.Resources.SYSTEM_OVERLAY_DIR
 import com.drdisagree.iconify.data.common.Resources.TEMP_CACHE_DIR
 import com.drdisagree.iconify.data.common.Resources.TEMP_DIR
 import com.drdisagree.iconify.data.common.Resources.TEMP_OVERLAY_DIR
@@ -166,8 +166,9 @@ object OverlayInstaller {
     /** Pushes a signed overlay into the read-only system overlay dir. */
     fun copyToSystem(overlayName: String) {
         val name = apkName(overlayName)
-        Shell.cmd("cp -rf $SIGNED_DIR/$name $SYSTEM_OVERLAY_DIR/$name").exec()
-        setPermissions(644, "$SYSTEM_OVERLAY_DIR/$name")
+        val overlayDir = systemOverlayDir
+        Shell.cmd("cp -rf $SIGNED_DIR/$name $overlayDir/$name").exec()
+        setPermissions(644, "$overlayDir/$name")
     }
 
     /**
