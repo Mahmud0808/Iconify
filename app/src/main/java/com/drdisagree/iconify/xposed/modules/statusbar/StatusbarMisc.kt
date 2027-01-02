@@ -9,7 +9,16 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.res.ColorStateList
+import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.ColorFilter
+import android.graphics.ImageDecoder
+import android.graphics.Paint
+import android.graphics.PixelFormat
+import android.graphics.Rect
+import android.graphics.RectF
+import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.RippleDrawable
 import android.os.Bundle
@@ -25,8 +34,10 @@ import android.view.animation.AccelerateDecelerateInterpolator
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.core.graphics.ColorUtils
+import androidx.core.view.doOnLayout
 import com.drdisagree.iconify.data.common.Const.SYSTEMUI_PACKAGE
 import com.drdisagree.iconify.data.common.Preferences.ICONIFY_SB_CENTER_CLOCK_CONTAINER_TAG
+import com.drdisagree.iconify.data.common.XposedConst.STATUSBAR_BACKGROUND_FILE
 import com.drdisagree.iconify.data.keys.XposedKey
 import com.drdisagree.iconify.xposed.ModPack
 import com.drdisagree.iconify.xposed.core.PackageParam
@@ -49,6 +60,8 @@ import com.drdisagree.iconify.xposed.core.reflect.setExtraField
 import com.drdisagree.iconify.xposed.core.reflect.setField
 import com.drdisagree.iconify.xposed.core.resources.ResourceHookManager
 import com.drdisagree.iconify.xposed.modules.extras.SettingsLibUtils
+import com.drdisagree.iconify.xposed.modules.extras.callbacks.BootCallback
+import com.drdisagree.iconify.xposed.modules.extras.callbacks.KeyguardShowingCallback
 import com.drdisagree.iconify.xposed.modules.extras.utils.misc.StatusBarClock.getCenterClockView
 import com.drdisagree.iconify.xposed.modules.extras.utils.misc.StatusBarClock.getLeftClockView
 import com.drdisagree.iconify.xposed.modules.extras.utils.misc.StatusBarClock.getRightClockView
@@ -58,8 +71,14 @@ import com.drdisagree.iconify.xposed.modules.extras.utils.misc.ViewHelper.reAddV
 import com.drdisagree.iconify.xposed.modules.extras.utils.misc.ViewHelper.toPx
 import com.drdisagree.iconify.xposed.modules.extras.views.AlphaOptimizedLinearLayout
 import com.drdisagree.iconify.xposed.utils.XPrefs.Xprefs
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.lang.reflect.Method
 import java.lang.reflect.Modifier
+import kotlin.math.ceil
+import kotlin.math.sqrt
 
 @SuppressLint("DiscouragedApi")
 class StatusbarMisc(context: Context) : ModPack(context) {
@@ -450,7 +469,9 @@ class StatusbarMisc(context: Context) : ModPack(context) {
         phoneStatusBarViewClass
             .hookMethod("onFinishInflate")
             .runAfter { chain, _ ->
-                phoneStatusBarViewParam = chain.thisObject as ViewGroup
+                val bar = chain.thisObject as ViewGroup
+                phoneStatusBarViewParam = bar
+                applyStatusbarBackground(bar)
 
                 phoneStatusBarViewParam.moveStatusBarClock()
                 phoneStatusBarViewParam?.keepStatusBarClockPosition()
@@ -461,6 +482,64 @@ class StatusbarMisc(context: Context) : ModPack(context) {
             .suppressError()
             .runAfter { _, _ -> phoneStatusBarViewParam.moveStatusBarClock() }
     }
+
+    private fun applyStatusbarBackground(bar: ViewGroup) {
+        if (!Xprefs.getBoolean(XposedKey.STATUSBAR_BACKGROUND_COPIED) ||
+            Xprefs.getString(XposedKey.STATUSBAR_BACKGROUND_FILE_URI).isEmpty()
+        ) return
+
+        var background: Drawable? = null
+
+        fun updateBackground() {
+            val isKeyguardShowing = KeyguardShowingCallback.getInstance().isKeyguardShowing
+            bar.background = if (isKeyguardShowing) null else background
+        }
+
+        BootCallback.registerBootListener {
+            bar.doOnLayout {
+                val displayMetrics = bar.resources.displayMetrics
+                val requiredWidth = maxOf(displayMetrics.widthPixels, displayMetrics.heightPixels)
+
+                CoroutineScope(Dispatchers.Main).launch {
+                    val bitmap = withContext(Dispatchers.IO) {
+                        decodeStatusbarBackground(requiredWidth)
+                    } ?: return@launch
+
+                    background = StatusbarBackgroundDrawable(bitmap)
+                    updateBackground()
+                }
+            }
+        }
+
+        KeyguardShowingCallback.getInstance().registerKeyguardShowingListener(
+            object : KeyguardShowingCallback.KeyguardShowingListener {
+                override fun onKeyguardShown() {
+                    bar.post { updateBackground() }
+                }
+
+                override fun onKeyguardDismissed() {
+                    bar.post { updateBackground() }
+                }
+            }
+        )
+    }
+
+    private fun decodeStatusbarBackground(requiredWidth: Int): Bitmap? = runCatching {
+        val file = STATUSBAR_BACKGROUND_FILE
+        if (!file.canRead()) return null
+        ImageDecoder.decodeBitmap(ImageDecoder.createSource(file)) { decoder, info, _ ->
+            decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+            val size = info.size
+            val pixels = size.width.toDouble() * size.height
+            val sampleSize = ceil(sqrt(pixels / MAX_DECODED_PIXELS)).toInt().coerceAtLeast(1)
+            val width = minOf(size.width / sampleSize, requiredWidth).coerceAtLeast(1)
+            val height = (size.height.toLong() * width / size.width).toInt().coerceAtLeast(1)
+            val visibleHeight = minOf(height, width)
+            val top = (height - visibleHeight) / 2
+            decoder.setTargetSize(width, height)
+            decoder.crop = Rect(0, top, width, top + visibleHeight)
+        }
+    }.getOrNull()
 
     private fun show4GInsteadOfLTE() {
         val mobileMappingsConfigClass =
@@ -682,6 +761,7 @@ class StatusbarMisc(context: Context) : ModPack(context) {
 
     companion object {
 
+        private const val MAX_DECODED_PIXELS = 4096 * 4096
         private const val CLOCK_POSITION_GUARD_FIELD = "iconifyClockPositionGuard"
         private const val SYSTEM_STATUS_ICONS_KT_CLASS =
             "$SYSTEMUI_PACKAGE.statusbar.systemstatusicons.ui.compose.SystemStatusIconsKt"
@@ -793,4 +873,39 @@ class StatusbarMisc(context: Context) : ModPack(context) {
             return Pair(statusbarColorLight, statusbarColorDark)
         }
     }
+}
+
+internal class StatusbarBackgroundDrawable(private val bitmap: Bitmap) : Drawable() {
+    private val paint = Paint(Paint.FILTER_BITMAP_FLAG)
+    private val destination = RectF()
+
+    override fun onBoundsChange(bounds: Rect) {
+        val scale = maxOf(
+            bounds.width().toFloat() / bitmap.width,
+            bounds.height().toFloat() / bitmap.height
+        )
+        val left = bounds.exactCenterX() - bitmap.width * scale / 2
+        val top = bounds.exactCenterY() - bitmap.height * scale / 2
+        destination.set(left, top, left + bitmap.width * scale, top + bitmap.height * scale)
+    }
+
+    override fun draw(canvas: Canvas) {
+        val save = canvas.save()
+        canvas.clipRect(bounds)
+        canvas.drawBitmap(bitmap, null, destination, paint)
+        canvas.restoreToCount(save)
+    }
+
+    override fun setAlpha(alpha: Int) {
+        paint.alpha = alpha
+        invalidateSelf()
+    }
+
+    override fun setColorFilter(colorFilter: ColorFilter?) {
+        paint.colorFilter = colorFilter
+        invalidateSelf()
+    }
+
+    @Deprecated("Deprecated in Android")
+    override fun getOpacity() = PixelFormat.TRANSLUCENT
 }

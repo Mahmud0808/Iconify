@@ -43,6 +43,9 @@ object XposedConst {
     val LOCKSCREEN_WEATHER_FONT_FILE: File
         get() = File(XPOSED_RESOURCE_DIR, "lockscreen_weather_font.iconify")
 
+    val STATUSBAR_BACKGROUND_FILE: File
+        get() = File(XPOSED_RESOURCE_DIR, "statusbar_background.iconify")
+
     val STATUSBAR_LOGO_FILE: File
         get() = File(XPOSED_RESOURCE_DIR, "statusbar_logo.iconify")
 }
