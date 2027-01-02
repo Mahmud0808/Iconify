@@ -13,7 +13,7 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.ImageDecoder
 import android.graphics.Rect
-import android.graphics.drawable.Animatable
+import android.graphics.drawable.AnimatedImageDrawable
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.DrawableWrapper
 import android.graphics.drawable.GradientDrawable
@@ -490,7 +490,7 @@ class StatusbarMisc(context: Context) : ModPack(context) {
         fun updateBackground() {
             val isKeyguardShowing = KeyguardShowingCallback.getInstance().isKeyguardShowing
             bar.background = if (isKeyguardShowing) null else background
-            (background?.drawable as? Animatable)?.apply {
+            (background?.drawable as? AnimatedImageDrawable)?.apply {
                 if (isKeyguardShowing) stop() else start()
             }
         }
@@ -538,6 +538,8 @@ class StatusbarMisc(context: Context) : ModPack(context) {
             val top = (height - visibleHeight) / 2
             decoder.setTargetSize(width, height)
             decoder.crop = Rect(0, top, width, top + visibleHeight)
+        }.apply {
+            if (this is AnimatedImageDrawable) repeatCount = AnimatedImageDrawable.REPEAT_INFINITE
         }
     }.getOrNull()
 
