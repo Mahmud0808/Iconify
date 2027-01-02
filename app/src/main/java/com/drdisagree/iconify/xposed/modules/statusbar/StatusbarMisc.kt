@@ -9,16 +9,13 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.res.ColorStateList
-import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
-import android.graphics.ColorFilter
 import android.graphics.ImageDecoder
-import android.graphics.Paint
-import android.graphics.PixelFormat
 import android.graphics.Rect
-import android.graphics.RectF
+import android.graphics.drawable.Animatable
 import android.graphics.drawable.Drawable
+import android.graphics.drawable.DrawableWrapper
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.RippleDrawable
 import android.os.Bundle
@@ -488,11 +485,14 @@ class StatusbarMisc(context: Context) : ModPack(context) {
             Xprefs.getString(XposedKey.STATUSBAR_BACKGROUND_FILE_URI).isEmpty()
         ) return
 
-        var background: Drawable? = null
+        var background: StatusbarBackgroundDrawable? = null
 
         fun updateBackground() {
             val isKeyguardShowing = KeyguardShowingCallback.getInstance().isKeyguardShowing
             bar.background = if (isKeyguardShowing) null else background
+            (background?.drawable as? Animatable)?.apply {
+                if (isKeyguardShowing) stop() else start()
+            }
         }
 
         BootCallback.registerBootListener {
@@ -501,11 +501,11 @@ class StatusbarMisc(context: Context) : ModPack(context) {
                 val requiredWidth = maxOf(displayMetrics.widthPixels, displayMetrics.heightPixels)
 
                 CoroutineScope(Dispatchers.Main).launch {
-                    val bitmap = withContext(Dispatchers.IO) {
+                    val drawable = withContext(Dispatchers.IO) {
                         decodeStatusbarBackground(requiredWidth)
                     } ?: return@launch
 
-                    background = StatusbarBackgroundDrawable(bitmap)
+                    background = StatusbarBackgroundDrawable(drawable)
                     updateBackground()
                 }
             }
@@ -524,10 +524,10 @@ class StatusbarMisc(context: Context) : ModPack(context) {
         )
     }
 
-    private fun decodeStatusbarBackground(requiredWidth: Int): Bitmap? = runCatching {
+    private fun decodeStatusbarBackground(requiredWidth: Int): Drawable? = runCatching {
         val file = STATUSBAR_BACKGROUND_FILE
         if (!file.canRead()) return null
-        ImageDecoder.decodeBitmap(ImageDecoder.createSource(file)) { decoder, info, _ ->
+        ImageDecoder.decodeDrawable(ImageDecoder.createSource(file)) { decoder, info, _ ->
             decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
             val size = info.size
             val pixels = size.width.toDouble() * size.height
@@ -875,37 +875,30 @@ class StatusbarMisc(context: Context) : ModPack(context) {
     }
 }
 
-internal class StatusbarBackgroundDrawable(private val bitmap: Bitmap) : Drawable() {
-    private val paint = Paint(Paint.FILTER_BITMAP_FLAG)
-    private val destination = RectF()
+internal class StatusbarBackgroundDrawable(drawable: Drawable) : DrawableWrapper(drawable) {
+    private val sourceWidth = drawable.intrinsicWidth
+    private val sourceHeight = drawable.intrinsicHeight
+
+    override fun getIntrinsicWidth() = -1
+
+    override fun getIntrinsicHeight() = -1
 
     override fun onBoundsChange(bounds: Rect) {
         val scale = maxOf(
-            bounds.width().toFloat() / bitmap.width,
-            bounds.height().toFloat() / bitmap.height
+            bounds.width().toFloat() / sourceWidth,
+            bounds.height().toFloat() / sourceHeight
         )
-        val left = bounds.exactCenterX() - bitmap.width * scale / 2
-        val top = bounds.exactCenterY() - bitmap.height * scale / 2
-        destination.set(left, top, left + bitmap.width * scale, top + bitmap.height * scale)
+        val width = ceil(sourceWidth * scale).toInt()
+        val height = ceil(sourceHeight * scale).toInt()
+        val left = bounds.left + (bounds.width() - width) / 2
+        val top = bounds.top + (bounds.height() - height) / 2
+        drawable?.setBounds(left, top, left + width, top + height)
     }
 
     override fun draw(canvas: Canvas) {
         val save = canvas.save()
         canvas.clipRect(bounds)
-        canvas.drawBitmap(bitmap, null, destination, paint)
+        super.draw(canvas)
         canvas.restoreToCount(save)
     }
-
-    override fun setAlpha(alpha: Int) {
-        paint.alpha = alpha
-        invalidateSelf()
-    }
-
-    override fun setColorFilter(colorFilter: ColorFilter?) {
-        paint.colorFilter = colorFilter
-        invalidateSelf()
-    }
-
-    @Deprecated("Deprecated in Android")
-    override fun getOpacity() = PixelFormat.TRANSLUCENT
 }

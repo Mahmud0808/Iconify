@@ -3,7 +3,9 @@ package com.drdisagree.iconify
 import android.graphics.Canvas
 import android.graphics.Color
 import androidx.core.graphics.createBitmap
+import androidx.core.graphics.drawable.toDrawable
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
 import com.drdisagree.iconify.xposed.modules.statusbar.StatusbarBackgroundDrawable
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -13,13 +15,14 @@ import org.junit.runner.RunWith
 class StatusbarBackgroundTest {
     @Test
     fun sameDrawableCenterCropsAfterHeightAndOrientationChanges() {
+        val resources = InstrumentationRegistry.getInstrumentation().targetContext.resources
         val source = createBitmap(8, 8)
         for (y in 0 until 8) {
             for (x in 0 until 8) {
                 source.setPixel(x, y, Color.rgb(x * 32, y * 32, 0))
             }
         }
-        val background = StatusbarBackgroundDrawable(source)
+        val background = StatusbarBackgroundDrawable(source.toDrawable(resources))
 
         fun checkCrop(width: Int, height: Int) {
             val output = createBitmap(width, height)
