@@ -61,6 +61,7 @@ import com.drdisagree.iconify.xposed.core.reflect.setField
 import com.drdisagree.iconify.xposed.core.resources.ResourceHookManager
 import com.drdisagree.iconify.xposed.modules.extras.SettingsLibUtils
 import com.drdisagree.iconify.xposed.modules.extras.callbacks.BootCallback
+import com.drdisagree.iconify.xposed.modules.extras.callbacks.KeyguardShowingCallback
 import com.drdisagree.iconify.xposed.modules.extras.utils.misc.StatusBarClock.getCenterClockView
 import com.drdisagree.iconify.xposed.modules.extras.utils.misc.StatusBarClock.getLeftClockView
 import com.drdisagree.iconify.xposed.modules.extras.utils.misc.StatusBarClock.getRightClockView
@@ -487,27 +488,40 @@ class StatusbarMisc(context: Context) : ModPack(context) {
             Xprefs.getString(XposedKey.STATUSBAR_BACKGROUND_FILE_URI).isEmpty()
         ) return
 
-        val id = bar.resources.getIdentifier("status_bar_contents", "id", SYSTEMUI_PACKAGE)
-        val contents = bar.findViewById<View>(id) ?: return
-        BootCallback.registerBootListener {
-            contents.doOnLayout { target ->
-                if (!target.isAttachedToWindow || target.width <= 0 || target.height <= 0) {
-                    return@doOnLayout
-                }
+        var background: Drawable? = null
 
-                val displayMetrics = target.resources.displayMetrics
+        fun updateBackground() {
+            val isKeyguardShowing = KeyguardShowingCallback.getInstance().isKeyguardShowing
+            bar.background = if (isKeyguardShowing) null else background
+        }
+
+        BootCallback.registerBootListener {
+            bar.doOnLayout {
+                val displayMetrics = bar.resources.displayMetrics
                 val requiredWidth = maxOf(displayMetrics.widthPixels, displayMetrics.heightPixels)
 
                 CoroutineScope(Dispatchers.Main).launch {
                     val bitmap = withContext(Dispatchers.IO) {
                         decodeStatusbarBackground(requiredWidth)
                     } ?: return@launch
-                    if (target.isAttachedToWindow) {
-                        target.background = StatusbarBackgroundDrawable(bitmap)
-                    }
+
+                    background = StatusbarBackgroundDrawable(bitmap)
+                    updateBackground()
                 }
             }
         }
+
+        KeyguardShowingCallback.getInstance().registerKeyguardShowingListener(
+            object : KeyguardShowingCallback.KeyguardShowingListener {
+                override fun onKeyguardShown() {
+                    bar.post { updateBackground() }
+                }
+
+                override fun onKeyguardDismissed() {
+                    bar.post { updateBackground() }
+                }
+            }
+        )
     }
 
     private fun decodeStatusbarBackground(requiredWidth: Int): Bitmap? = runCatching {
