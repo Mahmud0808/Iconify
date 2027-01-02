@@ -40,7 +40,7 @@ val lsAlbumArtPreferences = preferenceScreen {
             max = 100f,
             valueLabel = { "${it.roundToInt()}%" },
             isVisible = { pref ->
-                pref.getString(XposedKey.ALBUM_ART_ON_LOCKSCREEN_FILTER) in setOf("3", "4")
+                pref.getString(XposedKey.ALBUM_ART_ON_LOCKSCREEN_FILTER) in setOf("3", "4", "5")
             },
             isEnabled = { it.getBoolean(XposedKey.ALBUM_ART_ON_LOCKSCREEN) }
         )

@@ -332,6 +332,7 @@
         <item>@string/albumart_filter_tint</item>
         <item>@string/albumart_filter_blur</item>
         <item>@string/albumart_filter_grayblur</item>
+        <item>@string/albumart_filter_tintblur</item>
     </string-array>
 
     <string-array name="lockscreen_albumart_filter_values" translatable="false">
@@ -340,6 +341,7 @@
         <item>2</item>
         <item>3</item>
         <item>4</item>
+        <item>5</item>
     </string-array>
 
     <!-- Volume Panel Styles -->

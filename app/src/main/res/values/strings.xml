@@ -1570,6 +1570,7 @@
     <string name="albumart_filter_tint">Accent Tinted</string>
     <string name="albumart_filter_blur">Blur</string>
     <string name="albumart_filter_grayblur">Grayscale and Blurred</string>
+    <string name="albumart_filter_tintblur">Accent Tinted and Blurred</string>
 
     <!-- Launcher mods -->
     <string name="section_title_icons">Icons</string>

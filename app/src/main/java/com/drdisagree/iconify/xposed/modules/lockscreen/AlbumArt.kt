@@ -294,6 +294,7 @@ open class AlbumArt(context: Context) : ModPack(context) {
             2 -> getColored(mContext, mSystemAccent)
             3 -> applyBlur(mContext, mAlbumArtBlurLevel)
             4 -> getGrayscaleBlurredImage(mContext, mAlbumArtBlurLevel)
+            5 -> getColored(mContext, mSystemAccent).applyBlur(mContext, mAlbumArtBlurLevel)
             else -> this
         }
     }
